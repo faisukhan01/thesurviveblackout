@@ -14,8 +14,8 @@ export default function Watchers() {
         { length: SLOTS },
         () =>
           new THREE.MeshStandardMaterial({
-            color: '#05070c',
-            roughness: 1,
+            color: '#0a0e16',
+            roughness: 0.95,
             metalness: 0,
             transparent: true,
             opacity: 0.95,

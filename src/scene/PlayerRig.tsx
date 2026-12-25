@@ -1,34 +1,38 @@
 import * as THREE from 'three'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { PointerLockControls } from '@react-three/drei'
-import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdlib'
 import { RT } from '../state/runtime'
-import { useStore } from '../state/store'
-
-let controlsInstance: PointerLockControlsImpl | null = null
+import { WORLD } from '../systems/worldgen'
+import { requestPointerLock, exitPointerLock } from '../systems/input'
 
 export function lockControls() {
-  controlsInstance?.lock()
+  requestPointerLock()
 }
 
 export function unlockControls() {
-  controlsInstance?.unlock()
+  exitPointerLock()
 }
 
-const dirVec = new THREE.Vector3()
+const head = new THREE.Vector3()
+const desired = new THREE.Vector3()
+const cand = new THREE.Vector3()
 
+function camBlocked(x: number, y: number, z: number): boolean {
+  for (const c of WORLD.colliders) {
+    if (c.h === undefined) continue
+    if (y < c.h + 0.35 && Math.abs(x - c.x) < c.hw + 0.4 && Math.abs(z - c.z) < c.hd + 0.4) return true
+  }
+  return false
+}
+
+/** Third-person camera rig + the character's handheld flashlight. */
 export default function PlayerRig() {
-  const controls = useRef<PointerLockControlsImpl>(null!)
   const spot = useRef<THREE.SpotLight>(null!)
-  const cone = useRef<THREE.Mesh>(null!)
   const target = useMemo(() => new THREE.Object3D(), [])
-  const sensitivity = useStore((s) => s.settings.sensitivity)
-  const setPhase = useStore((s) => s.setPhase)
 
-  // flashlight volumetric cone: apex at camera, base ~15m ahead along -Z
+  // volumetric cone: apex at origin, base ~15m ahead along -Z
   const coneGeo = useMemo(() => {
-    const g = new THREE.ConeGeometry(2.6, 15, 24, 1, true)
+    const g = new THREE.ConeGeometry(1.7, 15, 20, 1, true)
     g.translate(0, -7.5, 0)
     g.rotateX(Math.PI / 2)
     return g
@@ -38,57 +42,62 @@ export default function PlayerRig() {
       new THREE.MeshBasicMaterial({
         color: '#ffe9c4',
         transparent: true,
-        opacity: 0.045,
+        opacity: 0.035,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        fog: false,
       }),
     [],
   )
+  const cone = useRef<THREE.Mesh>(null!)
 
   useEffect(() => {
-    controlsInstance = controls.current
-    controls.current.pointerSpeed = useStore.getState().settings.sensitivity
     if (spot.current) spot.current.target = target
-    return () => {
-      controlsInstance = null
-    }
   }, [target])
 
-  useEffect(() => {
-    if (controls.current) controls.current.pointerSpeed = sensitivity
-  }, [sensitivity])
+  useFrame(({ camera }, dtRaw) => {
+    // ---- camera orbit with building pull-in ----
+    const pitch = 0.3 + RT.camPitch
+    const dist = 5.4
+    const cosP = Math.cos(pitch)
+    head.set(RT.px, 1.5, RT.pz)
+    desired.set(
+      RT.px + Math.sin(RT.camYaw) * cosP * dist,
+      1.55 + Math.sin(pitch) * dist,
+      RT.pz + Math.cos(RT.camYaw) * cosP * dist,
+    )
+    let t = 1
+    for (; t > 0.3; t -= 0.12) {
+      cand.lerpVectors(head, desired, t)
+      if (!camBlocked(cand.x, cand.y, cand.z)) break
+    }
+    const smooth = Math.min(1, dtRaw * 10)
+    camera.position.lerp(cand, smooth)
+    camera.lookAt(head)
 
-  useFrame(({ camera, clock }) => {
-    const cam = camera as THREE.PerspectiveCamera
-    cam.getWorldDirection(dirVec)
+    // ---- flashlight follows the character, aims where the camera looks ----
     const on = RT.flashOn && RT.battery > 0
     const s = spot.current
     if (s) {
-      s.position.copy(cam.position).addScaledVector(dirVec, 0.25)
-      s.position.y -= 0.18
-      target.position.copy(cam.position).addScaledVector(dirVec, 14)
+      const fx = -Math.sin(RT.camYaw)
+      const fz = -Math.cos(RT.camYaw)
+      s.position.set(RT.px + fx * 0.35, 1.5, RT.pz + fz * 0.35)
+      target.position.set(RT.px + fx * 14, 1.0, RT.pz + fz * 14)
       s.intensity = on ? 150 * RT.flashFlicker : 0
     }
     if (cone.current) {
       cone.current.visible = on
       if (on) {
-        cone.current.position.copy(cam.position).addScaledVector(dirVec, 0.4)
-        cone.current.quaternion.copy(cam.quaternion)
-        coneMat.opacity = 0.035 * RT.flashFlicker + 0.008 * Math.sin(clock.elapsedTime * 24)
+        cone.current.position.set(RT.px - Math.sin(RT.camYaw) * 0.4, 1.35, RT.pz - Math.cos(RT.camYaw) * 0.4)
+        cone.current.rotation.y = RT.camYaw
+        coneMat.opacity = 0.028 * RT.flashFlicker + 0.006 * Math.sin(performance.now() * 0.02)
       }
     }
   })
 
   return (
     <>
-      <PointerLockControls
-        ref={controls}
-        makeDefault
-        onUnlock={() => {
-          if (useStore.getState().phase === 'playing') setPhase('paused')
-        }}
-      />
       <spotLight
         ref={spot}
         angle={0.5}

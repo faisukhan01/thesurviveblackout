@@ -4,54 +4,80 @@ import { RT, emitNoise, pushSub } from '../state/runtime'
 import { resolveCircle } from './collision'
 import { WORLD } from './worldgen'
 import { AudioEngine } from './audio'
+import { useStore } from '../state/store'
 
-const fwd = new THREE.Vector3()
-const pos = { x: 0, z: 0 }
 const BATTERY_DRAIN = 0.75 // %/s while lit — a full charge lasts ~133s
+const pos = { x: 0, z: 0 }
 
-export function updatePlayer(dt: number, camera: THREE.PerspectiveCamera) {
-  // basis from camera yaw
-  camera.getWorldDirection(fwd)
-  const fl = Math.hypot(fwd.x, fwd.z) || 1
-  const fX = fwd.x / fl
-  const fZ = fwd.z / fl
-  const rX = -fZ
-  const rZ = fX
+function angleLerp(a: number, b: number, t: number) {
+  let d = b - a
+  while (d > Math.PI) d -= Math.PI * 2
+  while (d < -Math.PI) d += Math.PI * 2
+  return a + d * t
+}
 
-  const iF = (Input.isDown('KeyW') ? 1 : 0) - (Input.isDown('KeyS') ? 1 : 0)
-  const iR = (Input.isDown('KeyD') ? 1 : 0) - (Input.isDown('KeyA') ? 1 : 0)
-  RT.crouch = Input.isDown('ControlLeft') || Input.isDown('KeyC')
-  RT.sprint = Input.isDown('ShiftLeft') && iF > 0 && !RT.crouch
+/**
+ * Third-person character controller.
+ * Mouse orbits the camera (pointer lock); WASD/Arrows/d-pad move relative to
+ * the camera; the character turns toward the movement direction.
+ */
+export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
+  // ---- mouse look (orbit) ----
+  const sens = useStore.getState().settings.sensitivity
+  RT.camYaw -= Input.mouseDX * 0.0023 * sens
+  RT.camPitch = Math.min(0.8, Math.max(-0.22, RT.camPitch + Input.mouseDY * 0.0021 * sens))
+  Input.mouseDX = 0
+  Input.mouseDY = 0
 
-  let wx = fX * iF + rX * iR
-  let wz = fZ * iF + rZ * iR
+  // ---- movement input: WASD + arrow keys + on-screen d-pad ----
+  const iF =
+    ((Input.isDown('KeyW') || Input.isDown('ArrowUp')) ? 1 : 0) -
+    ((Input.isDown('KeyS') || Input.isDown('ArrowDown')) ? 1 : 0)
+  const iR =
+    ((Input.isDown('KeyD') || Input.isDown('ArrowRight')) ? 1 : 0) -
+    ((Input.isDown('KeyA') || Input.isDown('ArrowLeft')) ? 1 : 0)
+  RT.crouch = Input.isDown('ControlLeft') || Input.isDown('ControlRight') || Input.isDown('KeyC')
+  RT.sprint = (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight') || Input.touchSprint) && iF > 0 && !RT.crouch
+
+  // camera basis (horizontal): forward points away from the camera
+  const fx = -Math.sin(RT.camYaw)
+  const fz = -Math.cos(RT.camYaw)
+  const rX = -fz
+  const rZ = fx
+
+  let wx = fx * iF + rX * iR
+  let wz = fz * iF + rZ * iR
   const wl = Math.hypot(wx, wz)
-  if (wl > 1) { wx /= wl; wz /= wl }
+  if (wl > 1) {
+    wx /= wl
+    wz /= wl
+  }
 
-  const spd = RT.crouch ? 1.7 : RT.sprint ? 5.9 : 3.5
+  const spd = RT.crouch ? 1.6 : RT.sprint ? 6.0 : 3.4
   const k = Math.min(1, dt * 9)
   RT.vx += (wx * spd - RT.vx) * k
   RT.vz += (wz * spd - RT.vz) * k
 
   pos.x = RT.px + RT.vx * dt
   pos.z = RT.pz + RT.vz * dt
-  resolveCircle(pos, 0.42, WORLD.colliders)
+  resolveCircle(pos, 0.45, WORLD.colliders)
   RT.px = pos.x
   RT.pz = pos.z
 
-  // eye height + head bob
-  const eyeTarget = RT.crouch ? 1.15 : 1.7
-  RT.eyeY += (eyeTarget - RT.eyeY) * Math.min(1, dt * 8)
   const speed = Math.hypot(RT.vx, RT.vz)
-  RT.moving = speed > 0.5
-  RT.bobT += speed * dt * 1.9
-  const bobY = Math.sin(RT.bobT) * 0.035 * Math.min(1, speed / 3.2)
-  camera.position.set(RT.px, RT.eyeY + bobY, RT.pz)
+  RT.moving = speed > 0.4
+  RT.animState = RT.crouch ? 'crouch' : RT.sprint && speed > 3.2 ? 'run' : RT.moving ? 'walk' : 'idle'
+
+  // character faces the direction of travel
+  if (RT.moving) {
+    const targetYaw = Math.atan2(RT.vx, RT.vz)
+    RT.charYaw = angleLerp(RT.charYaw, targetYaw, Math.min(1, dt * 10))
+  }
 
   // footsteps -> sound + noise events
   if (RT.moving) {
     RT.stepT += speed * dt
-    const stride = RT.sprint ? 2.6 : 2.0
+    const stride = RT.sprint ? 2.4 : RT.crouch ? 1.4 : 1.9
     if (RT.stepT > stride) {
       RT.stepT = 0
       AudioEngine.step(RT.sprint ? 2 : RT.crouch ? 0 : 1)
@@ -59,7 +85,7 @@ export function updatePlayer(dt: number, camera: THREE.PerspectiveCamera) {
     }
   }
 
-  // flashlight toggle
+  // ---- flashlight toggle ----
   if (Input.consumePress('KeyF')) {
     if (RT.battery > 0) {
       RT.flashOn = !RT.flashOn
@@ -70,7 +96,7 @@ export function updatePlayer(dt: number, camera: THREE.PerspectiveCamera) {
     }
   }
 
-  // battery drain + flicker
+  // ---- battery drain + flicker ----
   if (RT.flashOn && RT.battery > 0) {
     RT.battery = Math.max(0, RT.battery - BATTERY_DRAIN * dt)
     if (RT.battery === 0) {
@@ -88,7 +114,7 @@ export function updatePlayer(dt: number, camera: THREE.PerspectiveCamera) {
     }
   }
 
-  // auto-reload spare cells
+  // ---- auto-reload spare cells ----
   if (RT.battery <= 0 && RT.spareBatteries > 0) {
     RT.reloadT += dt
     if (RT.reloadT > 1.2) {
@@ -102,24 +128,24 @@ export function updatePlayer(dt: number, camera: THREE.PerspectiveCamera) {
     }
   } else RT.reloadT = 0
 
-  // throw lantern decoy
+  // ---- throw lantern decoy ----
   if (Input.consumePress('KeyG')) {
     if (RT.lanterns > 0 && !RT.lanternThrown.active) {
       RT.lanterns--
       const L = RT.lanternThrown
       L.active = true
-      L.x = RT.px + fX * 0.7
-      L.y = RT.eyeY * 0.9
-      L.z = RT.pz + fZ * 0.7
-      L.vx = fX * 8
-      L.vy = 4.6
-      L.vz = fZ * 8
+      L.x = RT.px + fx * 0.8
+      L.y = 1.5
+      L.z = RT.pz + fz * 0.8
+      L.vx = fx * 8
+      L.vy = 4.4
+      L.vz = fz * 8
       L.t = 0
       AudioEngine.click()
     }
   }
 
-  // lantern ballistic physics
+  // ---- lantern ballistic physics ----
   const L = RT.lanternThrown
   if (L.active) {
     L.t += dt

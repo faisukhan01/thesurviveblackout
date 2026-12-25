@@ -10,7 +10,7 @@ export default function Effects() {
   if (quality === 0) return null
   return (
     <EffectComposer multisampling={quality === 1 ? 4 : 0}>
-      <Bloom intensity={0.55} luminanceThreshold={0.22} luminanceSmoothing={0.25} mipmapBlur />
+      <Bloom intensity={0.5} luminanceThreshold={0.3} luminanceSmoothing={0.3} mipmapBlur />
       <Vignette offset={0.24} darkness={0.78} />
       {quality === 2 && <ChromaticAberration offset={caOffset} radialModulation={false} modulationOffset={0} />}
       {quality === 2 && <SMAA />}

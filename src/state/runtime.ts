@@ -74,18 +74,19 @@ export const RT = {
   nightTime: 0,
   running: false,
 
-  // player
+  // player (third person: character pos + orbit camera)
   px: WORLD.spawn.x,
   pz: WORLD.spawn.z,
-  yaw: 0,
   vx: 0,
   vz: 0,
-  bobT: 0,
+  camYaw: 0.6,
+  camPitch: 0.14,
+  charYaw: Math.PI,
+  animState: 'idle' as 'idle' | 'walk' | 'run' | 'crouch',
   stepT: 0,
   crouch: false,
   sprint: false,
   moving: false,
-  eyeY: 1.7,
 
   // light economy
   battery: 100,
@@ -178,12 +179,13 @@ export function resetNight(night: number, battery: number) {
   RT.pz = WORLD.spawn.z
   RT.vx = 0
   RT.vz = 0
-  RT.yaw = 0
-  RT.bobT = 0
+  RT.camYaw = 0.6
+  RT.camPitch = 0.14
+  RT.charYaw = Math.PI
+  RT.animState = 'idle'
   RT.stepT = 0
   RT.crouch = false
   RT.sprint = false
-  RT.eyeY = 1.7
 
   RT.battery = battery
   RT.flashOn = false

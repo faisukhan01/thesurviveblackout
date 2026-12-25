@@ -205,6 +205,42 @@ html[data-reduced="1"] .flash-overlay { opacity: calc(var(--lightning) * 0.08); 
   width: 100%;
   accent-color: #ffb46b;
 }
+/* ---------- on-screen controls ---------- */
+.dpad-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 14, 24, 0.55);
+  backdrop-filter: blur(4px);
+  color: rgba(230, 233, 242, 0.85);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.dpad-btn:active {
+  background: rgba(255, 180, 107, 0.22);
+  border-color: rgba(255, 180, 107, 0.7);
+  color: #ffd28a;
+}
+.dpad-active {
+  background: rgba(77, 255, 136, 0.18);
+  border-color: rgba(77, 255, 136, 0.6);
+  color: #4dff88;
+}
+@media (max-width: 640px) {
+  .dpad-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
 .ending-title {
   font-weight: 900;
   letter-spacing: 0.18em;

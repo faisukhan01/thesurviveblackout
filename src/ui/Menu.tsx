@@ -38,6 +38,7 @@ function MainMenu() {
     <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-black/60 via-black/30 to-black/80 px-6">
       <div className="title-main text-[clamp(3.5rem,12vw,8.5rem)]">THE 1%</div>
       <div className="title-sub mt-3 text-[clamp(0.7rem,2vw,1.1rem)]">Survive the Blackout</div>
+      <div className="mt-1.5 text-[10px] tracking-[0.4em] text-white/30">V2.0 — CITY OVERHAUL · THIRD-PERSON SURVIVOR</div>
       <p className="mt-6 max-w-md text-center text-sm leading-relaxed text-white/55">
         The city went dark at 02:14 AM. Emergency reserve holds <span className="text-emerald-300/90">1%</span> of the
         grid — and your block is part of that 1%. Keep your lights alive until dawn.
@@ -78,8 +79,8 @@ function MainMenu() {
         </div>
       )}
 
-      <div className="absolute bottom-4 flex flex-col items-center gap-1 text-[10px] tracking-[0.2em] text-white/30">
-        <span>WASD MOVE · MOUSE LOOK · F FLASHLIGHT · E INTERACT · G LANTERN</span>
+      <div className="absolute bottom-4 flex flex-col items-center gap-1 px-4 text-center text-[10px] tracking-[0.2em] text-white/30">
+        <span>WASD / ARROW KEYS MOVE · MOUSE LOOK · F LIGHT · E USE · G LANTERN · ON-SCREEN CONTROLS INCLUDED</span>
         <span>BUILT WITH THREE.JS · REACT THREE FIBER · TONE.JS — 100% FREE & OPEN-SOURCE</span>
       </div>
     </div>
