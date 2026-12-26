@@ -47,8 +47,28 @@ function Rig({
         const holder = new THREE.Group()
         holder.name = 'gunholder'
         const pistol = pistolScene.clone(true)
-        pistol.rotation.set(Math.PI / 2, 0, 0)
-        pistol.position.set(0, 0.02, 0.06)
+        // same recipe as the player: -π/2 barrel-out + cancel the mixamo 0.01 bone scale
+        pistol.rotation.set(-Math.PI / 2, 0, 0)
+        pistol.position.set(0, 0, 0)
+        scene.updateMatrixWorld(true)
+        const hs = new THREE.Vector3()
+        hand.getWorldScale(hs)
+        pistol.scale.setScalar(1.7 / Math.max(hs.x, hs.y, hs.z, 1e-6))
+        pistol.traverse((o) => {
+          const mesh = o as THREE.Mesh
+          if (!mesh.isMesh) return
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          for (const mat of mats) {
+            const m = mat as THREE.MeshStandardMaterial
+            if (!m || !('metalness' in m)) continue
+            m.color = new THREE.Color('#5d646f')
+            m.metalness = 0.55
+            m.roughness = 0.4
+            m.emissive = new THREE.Color('#161a22')
+            m.emissiveIntensity = 1
+            m.needsUpdate = true
+          }
+        })
         holder.add(pistol)
         hand.add(holder)
       }

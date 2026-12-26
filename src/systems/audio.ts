@@ -101,42 +101,9 @@ class AudioEngineImpl {
     this.windGain = new Tone.Gain(0.02)
     wind.chain(windFilter, this.windGain, this.ambBus)
 
-    // day: songbirds — random high chirps
-    const birdSynth = new Tone.Synth({
-      oscillator: { type: 'sine' },
-      envelope: { attack: 0.005, decay: 0.09, sustain: 0, release: 0.05 },
-      volume: -30,
-    })
-    const birdPan = new Tone.Panner(0.6).connect(this.dayGain)
-    birdSynth.connect(birdPan)
-    const birdNotes = ['G6', 'A5', 'E6', 'D6', 'C6']
-    const birdLoop = new Tone.Loop((time) => {
-      if (Math.random() < 0.55) return
-      const n = birdNotes[Math.floor(Math.random() * birdNotes.length)]
-      try {
-        birdSynth.triggerAttackRelease(n, '32n', time)
-        birdSynth.triggerAttackRelease(n === 'A5' ? 'C6' : 'B5', '32n', time + 0.11)
-      } catch { /* jitter */ }
-    }, 0.9).start(0)
-    this.musicNodes.push({ stop: () => birdLoop.stop() })
-
-    // night: crickets — fast high pulses + the odd distant dog bark
-    const cricketSynth = new Tone.NoiseSynth({
-      noise: { type: 'white' },
-      envelope: { attack: 0.001, decay: 0.02, sustain: 0, release: 0.01 },
-      volume: -36,
-    })
-    const cricketFilter = new Tone.Filter(5200, 'bandpass')
-    cricketFilter.Q.value = 8
-    const cricketPan = new Tone.Panner(-0.4).connect(this.nightGain)
-    cricketSynth.chain(cricketFilter, cricketPan)
-    const cricketLoop = new Tone.Loop((time) => {
-      if (Math.random() < 0.3) return
-      try {
-        for (let i = 0; i < 3; i++) cricketSynth.triggerAttackRelease('64n', time + i * 0.06)
-      } catch { /* jitter */ }
-    }, 0.42).start(0)
-    this.musicNodes.push({ stop: () => cricketLoop.stop() })
+    // NOTE: the old synthesized songbird / cricket loops were removed — random
+    // high-pitched chirps read as noise, not ambience. The city bed is the
+    // traffic drone + wind + the real recorded samples.
   }
 
   // ---------------------------------------------------------------- siren --
@@ -152,7 +119,7 @@ class AudioEngineImpl {
 
     // prefer a real recorded wail (public/audio/siren_loop.ogg) — synthesized
     // oscillators stay as the fallback when the sample is unavailable
-    new Tone.ToneAudioBuffer('/audio/siren_loop.ogg', (buf) => {
+    new Tone.ToneAudioBuffer('/audio/siren_loop.ogg?v=2', (buf) => {
       if (!buf.loaded || this.sirenLoopReady) return
       this.sirenLoopReady = true
       try {

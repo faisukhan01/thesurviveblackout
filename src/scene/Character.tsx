@@ -42,10 +42,63 @@ export default function Character() {
       const holder = new THREE.Group()
       holder.name = 'gunholder'
       const pistol = pistolScene.clone(true)
-      pistol.rotation.set(Math.PI / 2, 0, 0)
-      pistol.position.set(0, 0.02, 0.06)
+      // pistol.glb: barrel runs +Z, grip -Y. Rx(-90°) maps the barrel onto the
+      // mixamo hand-bone +Y (wrist→fingers) so it points out of the fist;
+      // +π/2 buries it inside the forearm (verified headless).
+      pistol.rotation.set(-Math.PI / 2, 0, 0)
+      pistol.position.set(0, 0, 0)
+      // mixamo skeletons carry a 0.01 normalization scale down the bone chain —
+      // cancel it out so the pistol keeps a real-world ~1.7x hand size
+      scene.updateMatrixWorld(true)
+      const hs = new THREE.Vector3()
+      hand.getWorldScale(hs)
+      pistol.scale.setScalar(1.7 / Math.max(hs.x, hs.y, hs.z, 1e-6))
+      // light gunmetal + faint emissive so it never blacks out at night
+      pistol.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (!mesh.isMesh) return
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats) {
+          const m = mat as THREE.MeshStandardMaterial
+          if (!m || !('metalness' in m)) continue
+          m.color = new THREE.Color('#5d646f')
+          m.metalness = 0.55
+          m.roughness = 0.4
+          m.emissive = new THREE.Color('#161a22')
+          m.emissiveIntensity = 1
+          m.needsUpdate = true
+        }
+      })
       holder.add(pistol)
       hand.add(holder)
+    }
+    // headless-test hook: verify gun attachment from the browser console
+    if (typeof window !== 'undefined') {
+      const box = new THREE.Box3()
+      const wp = new THREE.Vector3()
+      const ws = new THREE.Vector3()
+      ;(window as unknown as Record<string, unknown>).__gunDebug = () => {
+        const out: Record<string, unknown> = { bones: Object.keys(bs).length, handFound: !!hand }
+        if (hand) {
+          hand.getWorldPosition(wp)
+          out.handWorld = [wp.x.toFixed(2), wp.y.toFixed(2), wp.z.toFixed(2)]
+        }
+        const holder = scene.getObjectByName('gunholder')
+        if (holder) {
+          holder.getWorldPosition(wp)
+          holder.getWorldScale(ws)
+          box.setFromObject(holder)
+          out.holderWorld = [wp.x.toFixed(2), wp.y.toFixed(2), wp.z.toFixed(2)]
+          out.holderScale = [ws.x.toFixed(3), ws.y.toFixed(3), ws.z.toFixed(3)]
+          out.bboxSize = [ (box.max.x - box.min.x).toFixed(2), (box.max.y - box.min.y).toFixed(2), (box.max.z - box.min.z).toFixed(2) ]
+          out.mats = [] as string[]
+          holder.traverse((c) => {
+            const mm = (c as THREE.Mesh).material as THREE.MeshStandardMaterial
+            if (mm && mm.color) (out.mats as string[]).push(`#${mm.color.getHexString()}`)
+          })
+        } else out.holder = 'MISSING'
+        return out
+      }
     }
     // cache rest dirs for the aim pose (bone +Y axis in model space)
     const cache: { dir: THREE.Vector3; parentQ: THREE.Quaternion; localQ: THREE.Quaternion }[] = []

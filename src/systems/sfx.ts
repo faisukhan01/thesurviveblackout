@@ -1,21 +1,21 @@
 /**
- * Weapon & impact SFX — realistic pre-synthesized buffers (public/audio).
- * Layered synthesis shipped as OGG: transient crack + noise body + sub thump
- * + room tails. Distance-attenuated, yaw-panned, throttled per key.
+ * Weapon & impact SFX — real recorded field samples (CC0/CC-BY, see
+ * ASSET_CREDITS.md). Distance-attenuated, yaw-panned, throttled per key.
+ * `?v=2` busts stale browser caches of the old synthesized takes.
  */
 import { RT } from '../state/runtime'
 import { useStore } from '../state/store'
 
 const FILES: Record<string, string> = {
-  shot_pistol: '/audio/shot_pistol.ogg',
-  shot_rifle: '/audio/shot_rifle.ogg',
-  shot_far: '/audio/shot_far.ogg',
-  impact: '/audio/impact.ogg',
-  ricochet: '/audio/ricochet.ogg',
-  whiz: '/audio/whiz.ogg',
-  explosion: '/audio/explosion.ogg',
-  hurt: '/audio/hurt.ogg',
-  reload: '/audio/reload.ogg',
+  shot_pistol: '/audio/shot_pistol.ogg?v=2',
+  shot_rifle: '/audio/shot_rifle.ogg?v=2',
+  shot_far: '/audio/shot_far.ogg?v=2',
+  impact: '/audio/impact.ogg?v=2',
+  ricochet: '/audio/ricochet.ogg?v=2',
+  whiz: '/audio/whiz.ogg?v=2',
+  explosion: '/audio/explosion.ogg?v=2',
+  hurt: '/audio/hurt.ogg?v=2',
+  reload: '/audio/reload.ogg?v=2',
 }
 
 class SfxImpl {
