@@ -62,9 +62,15 @@ export interface City {
   bins: PropDef[]
   busstops: PropDef[]
   kiosks: PropDef[]
+  dumpsters: PropDef[]
+  cones: PropDef[]
+  mailboxes: PropDef[]
+  upoles: PropDef[]
+  barriers: PropDef[]
   plaza: { fountain: V2 }
   parkCenter: V2
   spawn: V2
+  safehouse: V2
   colliders: AABB[]
   blockCenters: V2[]
 }
@@ -95,6 +101,11 @@ function generate(): City {
   const bins: PropDef[] = []
   const busstops: PropDef[] = []
   const kiosks: PropDef[] = []
+  const dumpsters: PropDef[] = []
+  const cones: PropDef[] = []
+  const mailboxes: PropDef[] = []
+  const upoles: PropDef[] = []
+  const barriers: PropDef[] = []
   const colliders: AABB[] = []
   const blockCenters: V2[] = [-44, 0, 44].flatMap((x) => [-44, 0, 44].map((z) => ({ x, z })))
 
@@ -243,6 +254,17 @@ function generate(): City {
     colliders.push({ x: t.x, z: t.z, hw: 0.5, hd: 0.5, h: 3 })
   })
 
+  // service props: dumpsters in alleys, cones, mailboxes, utility poles, roadworks barriers
+  dumpsters.push({ x: -58, z: -6, rotY: 0 }, { x: 58, z: 6, rotY: 0 }, { x: 12, z: 58, rotY: Math.PI / 2 })
+  colliders.push({ x: -58, z: -6, hw: 0.68, hd: 1.15, h: 1.5 }, { x: 58, z: 6, hw: 0.68, hd: 1.15, h: 1.5 }, { x: 12, z: 58, hw: 1.15, hd: 0.68, h: 1.5 })
+  cones.push({ x: -12, z: -12, rotY: 0 }, { x: 12, z: 12, rotY: 0 }, { x: -12, z: 12, rotY: 0 }, { x: 12, z: -12, rotY: 0 }, { x: 30, z: -30, rotY: 0 }, { x: -30, z: 30, rotY: 0 })
+  mailboxes.push({ x: -16, z: 2, rotY: 0 }, { x: 2, z: -16, rotY: Math.PI }, { x: 60, z: -12, rotY: 0 })
+  colliders.push({ x: -16, z: 2, hw: 0.26, hd: 0.22, h: 1.4 }, { x: 2, z: -16, hw: 0.22, hd: 0.26, h: 1.4 }, { x: 60, z: -12, hw: 0.26, hd: 0.22, h: 1.4 })
+  upoles.push({ x: -57, z: -40, rotY: 0 }, { x: 31, z: 40, rotY: 0 }, { x: -10, z: 57, rotY: 0 }, { x: 57, z: -10, rotY: 0 })
+  colliders.push({ x: -57, z: -40, hw: 0.22, hd: 0.22, h: 7 }, { x: 31, z: 40, hw: 0.22, hd: 0.22, h: 7 }, { x: -10, z: 57, hw: 0.22, hd: 0.22, h: 7 }, { x: 57, z: -10, hw: 0.22, hd: 0.22, h: 7 })
+  barriers.push({ x: 0, z: -14, rotY: 0 }, { x: -14, z: 0, rotY: Math.PI / 2 }, { x: 28, z: 0, rotY: Math.PI / 2 })
+  colliders.push({ x: 0, z: -14, hw: 1.05, hd: 0.3, h: 0.7 }, { x: -14, z: 0, hw: 0.3, hd: 1.05, h: 0.7 }, { x: 28, z: 0, hw: 0.3, hd: 1.05, h: 0.7 })
+
   // world bounds (concrete walls)
   colliders.push(
     { x: 0, z: bound, hw: bound + 2, hd: 0.6, h: 2.6 },
@@ -266,6 +288,12 @@ function generate(): City {
     bins,
     busstops,
     kiosks,
+    dumpsters,
+    cones,
+    mailboxes,
+    upoles,
+    barriers,
+    safehouse: { x: 16, z: 16 },
     plaza: { fountain: { x: 0, z: 0 } },
     parkCenter: { x: -44, z: -44 },
     spawn: { x: 6, z: 10 },
@@ -304,11 +332,11 @@ export function nearestNode(x: number, z: number): number {
 }
 
 export function zoneName(x: number, z: number): string {
-  if (Math.abs(x) < 16 && Math.abs(z) < 16) return 'CENTRAL PLAZA'
-  if (x < -28 && z < -28) return 'CITY PARK'
-  if (z < -22) return 'NORTH SIDE'
-  if (z > 22) return 'SOUTH SIDE'
-  if (x < -22) return 'WEST END'
-  if (x > 22) return 'EAST END'
+  if (Math.abs(x) < 16 && Math.abs(z) < 16) return 'CIVIC PLAZA'
+  if (x < -28 && z < -28) return 'GREENWAY PARK'
+  if (z < -22) return 'HARBOUR FRONT'
+  if (z > 22) return 'RESIDENTIAL EDGE'
+  if (x < -22) return 'OLD QUARTER'
+  if (x > 22) return 'NEON STRIP'
   return 'DOWNTOWN'
 }

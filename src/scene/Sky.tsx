@@ -46,7 +46,7 @@ function makeGlowTexture(core: string, edge: string): THREE.Texture {
 }
 
 const NIGHT = { top: '#05070f', mid: '#0d1630', horizon: '#1c2540', glow: '#33241a' }
-const DAY = { top: '#3d78d2', mid: '#8fc0f0', horizon: '#dceaf5', glow: '#f6e0ae' }
+const DAY = { top: '#2f6ec9', mid: '#6ba6e6', horizon: '#a8c8ea', glow: '#e8d9b8' }
 
 /** Sky dome + stars + sun & moon, blended by RT.nightBlend (0 = day, 1 = night). */
 export default function Sky() {

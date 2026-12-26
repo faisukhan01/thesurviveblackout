@@ -18,6 +18,26 @@ export default function Character() {
   const group = useRef<THREE.Group>(null!)
   const { scene, animations } = useGLTF('./models/soldier.glb')
   const { actions, mixer } = useAnimations(animations, group)
+
+  // Rook: street clothes — navy hoodie, dark shades (replaces military texture)
+  useEffect(() => {
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const m = mesh.material as THREE.MeshStandardMaterial
+      if (m.name === 'VanguardBodyMat') {
+        m.map = null
+        m.color = new THREE.Color('#2a3442')
+        m.roughness = 0.85
+        m.needsUpdate = true
+      } else if (m.name === 'Vanguard_VisorMat') {
+        m.map = null
+        m.color = new THREE.Color('#c99a72')
+        m.roughness = 0.7
+        m.needsUpdate = true
+      }
+    })
+  }, [scene])
   const current = useRef<THREE.AnimationAction | null>(null)
 
   useEffect(() => {

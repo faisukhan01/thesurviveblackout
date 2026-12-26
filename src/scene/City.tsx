@@ -19,7 +19,7 @@ function makeAsphalt(): THREE.CanvasTexture {
   c.width = 256
   c.height = 256
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#1a1d24'
+  ctx.fillStyle = '#2c3038'
   ctx.fillRect(0, 0, 256, 256)
   noiseFill(ctx, 1400, 0.5)
   ctx.strokeStyle = 'rgba(10,11,15,0.55)'
@@ -46,7 +46,7 @@ function makePavement(): THREE.CanvasTexture {
   c.width = 256
   c.height = 256
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#2b2f36'
+  ctx.fillStyle = '#6f7580'
   ctx.fillRect(0, 0, 256, 256)
   noiseFill(ctx, 900, 0.35)
   ctx.strokeStyle = 'rgba(14,16,20,0.7)'
@@ -243,7 +243,7 @@ function Ground() {
     const c = document.createElement('canvas')
     c.width = 256; c.height = 256
     const ctx = c.getContext('2d')!
-    ctx.fillStyle = '#1d2b1a'
+    ctx.fillStyle = '#3f5629'
     ctx.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 2200; i++) {
       const g = Math.floor(Math.random() * 40 + 18)
@@ -277,6 +277,26 @@ function Ground() {
           for (let k = -4; k <= 4; k++) out.push({ x: rx + k * 1.1, z: rz + s * 7.2, rot: 0 })
           for (let k = -4; k <= 4; k++) out.push({ x: rx + s * 7.2, z: rz + k * 1.1, rot: 1 })
         }
+      }
+    }
+    return out
+  }, [])
+
+  const manholes = useMemo(() => {
+    const out: { x: number; z: number }[] = []
+    for (const r of CITY.roadCoords) {
+      for (let v = -66; v <= 66; v += 24) {
+        out.push({ x: r + 1.9, z: v + 5 }, { x: v + 9, z: r - 1.9 })
+      }
+    }
+    return out
+  }, [])
+  const patches = useMemo(() => {
+    const out: { x: number; z: number; w: number; h: number; rot: number }[] = []
+    for (const r of CITY.roadCoords) {
+      for (let v = -60; v <= 60; v += 30) {
+        out.push({ x: r, z: v + 11, w: 2.6, h: 4.4, rot: 0.12 })
+        out.push({ x: v - 7, z: r, w: 4.2, h: 2.4, rot: 1.61 })
       }
     }
     return out
@@ -347,6 +367,41 @@ function Ground() {
         <boxGeometry args={[0.55, 0.02, 3.0]} />
         <meshStandardMaterial color="#c9cdd4" roughness={0.8} />
       </instancedMesh>
+      {/* curbs around every block */}
+      {CITY.blockCenters.map((c, i) => (
+        <group key={`cb${i}`}>
+          <mesh position={[c.x, 0.17, c.z - 16.2]} receiveShadow>
+            <boxGeometry args={[32.7, 0.24, 0.36]} />
+            <meshStandardMaterial color="#9aa0a8" roughness={0.85} />
+          </mesh>
+          <mesh position={[c.x, 0.17, c.z + 16.2]} receiveShadow>
+            <boxGeometry args={[32.7, 0.24, 0.36]} />
+            <meshStandardMaterial color="#9aa0a8" roughness={0.85} />
+          </mesh>
+          <mesh position={[c.x - 16.2, 0.17, c.z]} receiveShadow>
+            <boxGeometry args={[0.36, 0.24, 32.7]} />
+            <meshStandardMaterial color="#9aa0a8" roughness={0.85} />
+          </mesh>
+          <mesh position={[c.x + 16.2, 0.17, c.z]} receiveShadow>
+            <boxGeometry args={[0.36, 0.24, 32.7]} />
+            <meshStandardMaterial color="#9aa0a8" roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
+      {/* manholes */}
+      {manholes.map((mh, i) => (
+        <mesh key={`mh${i}`} position={[mh.x, 0.055, mh.z]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.55, 16]} />
+          <meshStandardMaterial color="#111318" roughness={0.9} metalness={0.4} />
+        </mesh>
+      ))}
+      {/* patch repairs */}
+      {patches.map((p, i) => (
+        <mesh key={`pt${i}`} position={[p.x, 0.045, p.z]} rotation-x={-Math.PI / 2} rotation-z={p.rot}>
+          <planeGeometry args={[p.w, p.h]} />
+          <meshStandardMaterial color="#181b20" roughness={1} />
+        </mesh>
+      ))}
       {/* perimeter walls */}
       {[[0, CITY.bound, 0], [0, -CITY.bound, 0], [CITY.bound, 0, 1], [-CITY.bound, 0, 1]].map(([x, z, rot], i) => (
         <mesh key={i} position={[x, 1.3, z]} rotation-y={rot ? Math.PI / 2 : 0} castShadow>
@@ -375,6 +430,11 @@ export default function City() {
       <InstancedModel url="/models/props/bin.glb" items={CITY.bins} />
       <InstancedModel url="/models/props/busstop.glb" items={CITY.busstops} />
       <InstancedModel url="/models/props/kiosk.glb" items={CITY.kiosks} />
+      <InstancedModel url="/models/props/dumpster.glb" items={CITY.dumpsters} />
+      <InstancedModel url="/models/props/cone.glb" items={CITY.cones} />
+      <InstancedModel url="/models/props/mailbox.glb" items={CITY.mailboxes} />
+      <InstancedModel url="/models/props/upole.glb" items={CITY.upoles} />
+      <InstancedModel url="/models/props/barrier.glb" items={CITY.barriers} />
       {CITY.shops.map((s) => (
         <Stall key={s.id} s={s} />
       ))}

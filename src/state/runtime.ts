@@ -99,6 +99,7 @@ export function pushSub(text: string) {
 
 // debug/testing hook (harmless in production)
 ;(window as unknown as { RT?: typeof RT }).RT = RT
+;(window as unknown as { CITY?: unknown }).CITY = CITY
 
 /** Sidewalk loop corners for a block (rect at the middle of the sidewalk band). */
 function blockLoop(cx: number, cz: number, r = 14.4) {
@@ -139,7 +140,7 @@ export function resetCity(full = false) {
 
   // ---- traffic ----
   RT.traffic = []
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = (i * 7 + 3) % ROAD_NODES.length
     const neighbors = neighborsOf(a)
     const b = neighbors[Math.floor(rand(Math.random) * neighbors.length)]
@@ -167,7 +168,7 @@ export function resetCity(full = false) {
   const loopCenters = [
     [-44, 0], [0, -44], [44, 0], [0, 44], [44, -44], [44, 44], [-44, 44],
   ]
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 10; i++) {
     const c = loopCenters[i % loopCenters.length]
     const corners = blockLoop(c[0], c[1], 14.2 + rand(Math.random) * 0.8)
     const ci = Math.floor(rand(Math.random) * 4)

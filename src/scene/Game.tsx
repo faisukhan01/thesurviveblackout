@@ -24,11 +24,11 @@ function setCssVar(name: string, value: string) {
   document.documentElement.style.setProperty(name, value)
 }
 
-const DAY_BG = new THREE.Color('#a9c4e8')
+const DAY_BG = new THREE.Color('#7fb0e0')
 const NIGHT_BG = new THREE.Color('#0a0f1c')
-const DAY_SKY_H = new THREE.Color('#bcd8ff')
+const DAY_SKY_H = new THREE.Color('#9dc4ee')
 const NIGHT_SKY_H = new THREE.Color('#2a3450')
-const DAY_GND_H = new THREE.Color('#8a8d84')
+const DAY_GND_H = new THREE.Color('#6d7268')
 const NIGHT_GND_H = new THREE.Color('#0a0c12')
 const bgc = new THREE.Color()
 const hc = new THREE.Color()
@@ -55,7 +55,7 @@ function LightRig() {
     const m = moon.current
     const h = hemi.current
     if (s) {
-      s.intensity = 3.2 * (1 - b)
+      s.intensity = 2.7 * (1 - b)
       s.position.set(RT.px + 45, 62, RT.pz + 28)
       sunTarget.position.set(RT.px, 0, RT.pz)
     }
@@ -65,7 +65,7 @@ function LightRig() {
       moonTarget.position.set(RT.px, 0, RT.pz)
     }
     if (h) {
-      h.intensity = 1.15 - 0.6 * b
+      h.intensity = 0.95 - 0.55 * b
       h.color.copy(hc.copy(DAY_SKY_H).lerp(NIGHT_SKY_H, b))
       h.groundColor.copy(gc.copy(DAY_GND_H).lerp(NIGHT_GND_H, b))
     }
@@ -74,7 +74,7 @@ function LightRig() {
     const fog = scene.fog as THREE.FogExp2 | null
     if (fog) {
       fog.color.copy(bgc)
-      fog.density = 0.004 + 0.005 * b
+      fog.density = 0.0026 + 0.006 * b
     }
     // wanted heat -> red edge vignette
     setCssVar('--threat', RT.wanted > 0 ? String(0.35 + 0.13 * RT.wanted) : '0')
@@ -200,7 +200,7 @@ export default function Game() {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         shadows={quality >= 1}
         onCreated={({ gl }) => {
-          gl.toneMappingExposure = 1.3
+          gl.toneMappingExposure = 1.12
         }}
       >
         <color attach="background" args={['#0a0f1c']} />
