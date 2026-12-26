@@ -8,6 +8,8 @@ export function launchGame() {
   void AudioEngine.init().then(() => {
     const s = useStore.getState().settings
     AudioEngine.setVolume(s.volume)
+    AudioEngine.uiStart()
+    AudioEngine.setMenuMusic(false)
   })
   resetCity(true)
   useStore.getState().setPhase('playing')
@@ -38,24 +40,18 @@ function MainMenu() {
       </p>
 
       <div className="mt-9 flex w-full max-w-xs flex-col gap-3">
-        <button className="btn btn-primary" onClick={launchGame}>
+        <button className="btn btn-primary" onMouseEnter={() => AudioEngine.uiHover()} onClick={launchGame}>
           New Game
         </button>
         <button
-          className="btn"
-          onClick={() => {
-            setSettingsFrom('menu')
-            setPhase('howto')
-          }}
+          className="btn" onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiClick(); setSettingsFrom('menu'); setPhase('howto') }}
         >
           How to Play
         </button>
         <button
-          className="btn"
-          onClick={() => {
-            setSettingsFrom('menu')
-            setPhase('settings')
-          }}
+          className="btn" onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiClick(); setSettingsFrom('menu'); setPhase('settings') }}
         >
           Settings
         </button>
@@ -105,7 +101,7 @@ function HowTo() {
           sight for ~14 seconds per star to lose them. The bank pays the most — and screams the loudest.
         </p>
 
-        <button className="btn mt-8" onClick={() => setPhase(settingsFrom)}>
+        <button className="btn mt-8" onMouseEnter={() => AudioEngine.uiHover()} onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}>
           Back
         </button>
       </div>
@@ -181,7 +177,7 @@ function SettingsPanel() {
           </div>
         </div>
 
-        <button className="btn mt-8" onClick={() => setPhase(settingsFrom)}>
+        <button className="btn mt-8" onMouseEnter={() => AudioEngine.uiHover()} onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}>
           Back
         </button>
       </div>

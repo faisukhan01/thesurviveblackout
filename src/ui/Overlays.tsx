@@ -3,6 +3,7 @@ import { useStore, saveBest } from '../state/store'
 import { respawnAfterBust } from '../systems/police'
 import { lockControls } from '../scene/PlayerRig'
 import { RT, pushSub } from '../state/runtime'
+import { AudioEngine } from '../systems/audio'
 
 function PauseMenu() {
   const setPhase = useStore((s) => s.setPhase)
@@ -17,7 +18,7 @@ function PauseMenu() {
           {hud.zone} · {hud.clock} · ${hud.cash.toLocaleString()} · {'★'.repeat(hud.wanted) || 'CLEAN'}
         </div>
         <div className="mt-7 flex flex-col gap-3">
-          <button className="btn btn-primary" onClick={() => { setPhase('playing'); lockControls() }}>
+          <button className="btn btn-primary" onMouseEnter={() => AudioEngine.uiHover()} onClick={() => { AudioEngine.uiClick(); setPhase('playing'); lockControls() }}>
             Resume
           </button>
           <button className="btn" onClick={() => { setSettingsFrom('paused'); setPhase('settings') }}>
@@ -47,6 +48,7 @@ function BustedScreen() {
   const [countdown, setCountdown] = useState(4)
 
   useEffect(() => {
+    AudioEngine.bustedSting()
     const iv = setInterval(() => setCountdown((c) => c - 1), 1000)
     return () => clearInterval(iv)
   }, [])

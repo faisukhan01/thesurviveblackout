@@ -5,6 +5,7 @@ import { MainMenu, HowTo, SettingsPanel } from './ui/Menu'
 import { PauseMenu, BustedScreen } from './ui/Overlays'
 import { useStore } from './state/store'
 import { AudioEngine } from './systems/audio'
+import { RT } from './state/runtime'
 
 export default function App() {
   const phase = useStore((s) => s.phase)
@@ -13,6 +14,32 @@ export default function App() {
   useEffect(() => {
     AudioEngine.setVolume(volume)
   }, [volume])
+
+  // menu music follows the phase; starts on the first user gesture
+  const settingsFrom = useStore((s) => s.settingsFrom)
+  useEffect(() => {
+    const inMenu = phase === 'menu' || phase === 'howto' || (phase === 'settings' && settingsFrom === 'menu')
+    AudioEngine.setMenuMusic(inMenu)
+  }, [phase, settingsFrom])
+
+  useEffect(() => {
+    const gesture = () => {
+      void AudioEngine.init().then(() => {
+        AudioEngine.setVolume(useStore.getState().settings.volume)
+        const p = useStore.getState().phase
+        AudioEngine.setMenuMusic(p === 'menu' || p === 'howto' || p === 'settings')
+        void RT
+      })
+      window.removeEventListener('pointerdown', gesture)
+      window.removeEventListener('keydown', gesture)
+    }
+    window.addEventListener('pointerdown', gesture)
+    window.addEventListener('keydown', gesture)
+    return () => {
+      window.removeEventListener('pointerdown', gesture)
+      window.removeEventListener('keydown', gesture)
+    }
+  }, [])
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-black text-slate-200">

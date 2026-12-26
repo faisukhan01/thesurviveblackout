@@ -11,6 +11,7 @@ import { updateTraffic, updateCopCars } from '../systems/traffic'
 import { updatePeds } from '../systems/peds'
 import { updatePolice } from '../systems/police'
 import { zoneName, CITY } from '../systems/worldgen'
+import { AudioEngine } from '../systems/audio'
 import City from './City'
 import PlayerRig, { lockControls, unlockControls } from './PlayerRig'
 import Character from './Character'
@@ -142,6 +143,27 @@ function GameLoop() {
     if (syncT.current > 0.12) {
       syncT.current = 0
       if (st.phase === 'playing') {
+        // layered audio mix: city bed, siren, alarm, engine
+        AudioEngine.setAmbience(RT.nightBlend)
+        let sir = 0
+        let pan = 0
+        if (RT.wanted > 0 && RT.copCars.length) {
+          let nd = Infinity
+          for (const c of RT.copCars) {
+            const d = Math.hypot(c.x - RT.px, c.z - RT.pz)
+            if (d < nd) {
+              nd = d
+              const dx = c.x - RT.px
+              const len = Math.max(0.001, Math.hypot(dx, c.z - RT.pz))
+              const side = dx * Math.cos(RT.camYaw) + (c.z - RT.pz) * -Math.sin(RT.camYaw)
+              pan = Math.max(-1, Math.min(1, side / len))
+            }
+          }
+          sir = Math.max(0.12, Math.min(1, 1 - nd / 90))
+        }
+        AudioEngine.setSiren(sir, pan)
+        AudioEngine.setAlarm(RT.wanted > 0 ? Math.max(0, 1 - RT.heatT / 10) : 0)
+        AudioEngine.setEngine(false, 0)
         st.setHud({
           cash: Math.round(RT.cash),
           wanted: RT.wanted,

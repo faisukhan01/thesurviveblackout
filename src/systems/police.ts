@@ -2,6 +2,15 @@ import { RT, pushSub, type FootCopRT } from '../state/runtime'
 import { resolveCircle } from './collision'
 import { CITY, ROAD_NODES } from './worldgen'
 import { useStore } from '../state/store'
+import { AudioEngine } from './audio'
+
+let radioT = 0
+const DISPATCH = [
+  'DISPATCH: All units — suspect last seen, move to intercept.',
+  'DISPATCH: Be advised, alarm tripped. Patrol the grid.',
+  'DISPATCH: Keep eyes on the streets. Do not lose them.',
+  'DISPATCH: Backup rolling. Hold your position.',
+]
 
 const pos = { x: 0, z: 0 }
 
@@ -53,6 +62,18 @@ export function updatePolice(dt: number) {
       cop.yaw += diff * Math.min(1, dt * 8)
     }
     if (d < 1.7 && RT.wanted > 0) bust()
+  }
+
+  // police radio chatter while the city is hot
+  if (RT.wanted > 0) {
+    radioT += dt
+    if (radioT > 16) {
+      radioT = 0
+      AudioEngine.radio()
+      pushSub(DISPATCH[Math.floor(Math.random() * DISPATCH.length)])
+    }
+  } else {
+    radioT = 0
   }
 
   // heat decay: stay out of sight long enough and stars cool down

@@ -40,7 +40,7 @@ export function updateRobbery(dt: number) {
       RT.heatT = 0
       RT.shopCd.set(best.id, COOLDOWN)
       pushSub(`+ $${best.cash.toLocaleString()} — ${best.name}. The alarm is screaming.`)
-      AudioEngine.click()
+      AudioEngine.cash()
       RT.robT = 0
       RT.robShop = null
       RT.robProgress = -1
