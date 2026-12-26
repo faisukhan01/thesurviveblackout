@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type Phase = 'menu' | 'howto' | 'settings' | 'credits' | 'playing' | 'paused' | 'busted'
+export type Phase = 'menu' | 'howto' | 'settings' | 'credits' | 'playing' | 'paused' | 'busted' | 'results'
 /** 0 = DAY, 1 = NIGHT, 2 = AUTO CYCLE */
 export type TimeOfDay = 0 | 1 | 2
 
@@ -29,8 +29,16 @@ export interface HudState {
 
 export interface SubtitleUI { id: number; text: string }
 
+export interface ResultData {
+  reward: number
+  time: number
+  heatPeak: number
+}
+
 interface Store {
   phase: Phase
+  result: ResultData | null
+  setResult: (r: ResultData) => void
   settingsFrom: 'menu' | 'paused'
   settings: Settings
   hud: HudState
@@ -85,6 +93,8 @@ export function saveBest(c: number) {
 
 export const useStore = create<Store>()((set) => ({
   phase: 'menu',
+  result: null,
+  setResult: (r) => set({ result: r }),
   settingsFrom: 'menu',
   settings: loadSettings(),
   hud: {

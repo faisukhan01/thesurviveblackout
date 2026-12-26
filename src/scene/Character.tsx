@@ -56,6 +56,8 @@ export default function Character() {
     const dt = Math.min(dtRaw, 0.05)
     const g = group.current
     if (!g) return
+    g.visible = !RT.driving
+    if (RT.driving) return
     g.position.set(RT.px, 0, RT.pz)
     g.rotation.y = RT.charYaw + MODEL_OFFSET
 

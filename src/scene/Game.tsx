@@ -10,6 +10,8 @@ import { updateDayNight } from '../systems/daynight'
 import { updateTraffic, updateCopCars } from '../systems/traffic'
 import { updatePeds } from '../systems/peds'
 import { updatePolice } from '../systems/police'
+import { updateVehicle } from '../systems/vehicle'
+import { updateMission } from '../systems/mission'
 import { zoneName, CITY } from '../systems/worldgen'
 import { AudioEngine } from '../systems/audio'
 import City from './City'
@@ -120,10 +122,12 @@ function GameLoop() {
       updateDayNight(dt)
       updatePlayer(dt, camera as THREE.PerspectiveCamera)
       updateRobbery(dt)
+      updateVehicle(dt)
       updateTraffic(dt)
       updateCopCars(dt)
       updatePeds(dt)
       updatePolice(dt)
+      updateMission(dt)
       RT.zone = zoneName(RT.px, RT.pz)
     } else {
       Input.clear()
@@ -163,7 +167,7 @@ function GameLoop() {
         }
         AudioEngine.setSiren(sir, pan)
         AudioEngine.setAlarm(RT.wanted > 0 ? Math.max(0, 1 - RT.heatT / 10) : 0)
-        AudioEngine.setEngine(false, 0)
+        AudioEngine.setEngine(!!RT.driving, RT.driving ? Math.min(1, Math.abs(RT.driving.speed) / 21) : 0)
         st.setHud({
           cash: Math.round(RT.cash),
           wanted: RT.wanted,

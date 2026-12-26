@@ -28,9 +28,9 @@ function camBlocked(x: number, y: number, z: number): boolean {
 export default function PlayerRig() {
   useFrame(({ camera }, dtRaw) => {
     const pitch = 0.36 + RT.camPitch
-    const dist = RT.sprint ? 6.4 : 6.0
+    const dist = RT.driving ? 8.2 : RT.sprint ? 6.4 : 6.0
     const cosP = Math.cos(pitch)
-    head.set(RT.px, 1.5, RT.pz)
+    head.set(RT.px, RT.driving ? 1.1 : 1.5, RT.pz)
     desired.set(
       RT.px + Math.sin(RT.camYaw) * cosP * dist,
       1.55 + Math.sin(pitch) * dist,

@@ -226,4 +226,34 @@ function BustedScreen() {
   )
 }
 
-export { PauseMenu, BustedScreen, MapScreen }
+/* ---------------------------------------------------------------- results */
+function ResultsScreen() {
+  const result = useStore((s) => s.result)
+  const setPhase = useStore((s) => s.setPhase)
+  if (!result) return null
+  return (
+    <div className="screen-wrap" style={{ background: 'rgba(8,11,18,0.85)' }}>
+      <div className="panel w-full max-w-md p-8 text-center">
+        <div className="hud-label" style={{ color: 'var(--ok)' }}>MISSION PASSED</div>
+        <div className="h2 mt-1">
+          “SMALL <span className="accent">TIME”</span>
+        </div>
+        <div className="mt-6 flex flex-col gap-2 text-sm text-white/75">
+          <div className="flex justify-between"><span>Take banked</span><span style={{ color: 'var(--ok)' }} className="font-semibold">+${result.reward.toLocaleString()}</span></div>
+          <div className="flex justify-between"><span>Time</span><span className="font-semibold">{Math.floor(result.time / 60)}:{String(result.time % 60).padStart(2, '0')}</span></div>
+          <div className="flex justify-between"><span>Peak heat</span><span className="font-semibold" style={{ color: 'var(--gold)' }}>{'★'.repeat(result.heatPeak) || '—'}</span></div>
+        </div>
+        <button
+          className="btn primary mt-8"
+          onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiClick(); setPhase('playing'); lockControls() }}
+        >
+          Continue
+        </button>
+        <div className="hud-sub mt-3">Job is replayable — check Missions in the pause menu.</div>
+      </div>
+    </div>
+  )
+}
+
+export { PauseMenu, BustedScreen, MapScreen, ResultsScreen }

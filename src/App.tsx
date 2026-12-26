@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import Game from './scene/Game'
 import Hud from './ui/Hud'
 import { MainMenu, HowTo, SettingsPanel, Credits } from './ui/Menu'
-import { PauseMenu, BustedScreen } from './ui/Overlays'
+import { PauseMenu, BustedScreen, ResultsScreen } from './ui/Overlays'
 import { useStore } from './state/store'
 import { AudioEngine } from './systems/audio'
 
@@ -49,6 +49,7 @@ export default function App() {
       {phase === 'settings' && <SettingsPanel />}
       {phase === 'paused' && <PauseMenu />}
       {phase === 'busted' && <BustedScreen />}
+      {phase === 'results' && <ResultsScreen />}
     </div>
   )
 }

@@ -19,6 +19,7 @@ export function updateRobbery(dt: number) {
   let best: (typeof CITY.shops)[number] | null = null
   let bd = 2.3
   for (const s of CITY.shops) {
+    if (s.name === 'KARACHI BIRYANI CO.') continue // mission-exclusive target
     if (RT.shopCd.has(s.id)) continue
     const d = dist(RT.px, RT.pz, s.robX, s.robZ)
     if (d < bd) { bd = d; best = s }
@@ -47,11 +48,16 @@ export function updateRobbery(dt: number) {
       RT.prompt = ''
     }
   } else {
-    if (RT.robProgress >= 0) {
+    // only reset OUR progress (the mission owns its own register channel)
+    if (RT.robProgress >= 0 && RT.robShop) {
       RT.robT = 0
       RT.robProgress = -1
       RT.robShop = null
     }
-    RT.prompt = best ? `Hold E — rob ${best.name} ($${best.cash.toLocaleString()})` : ''
+    RT.prompt = best
+      ? `Hold E — rob ${best.name} ($${best.cash.toLocaleString()})`
+      : RT.prompt.startsWith('Hold E — rob')
+        ? ''
+        : RT.prompt
   }
 }

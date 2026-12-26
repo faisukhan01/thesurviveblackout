@@ -91,9 +91,27 @@ export const RT = {
   armor: 0,
   stamina: 100,
 
+  // vehicles
+  driving: null as null | {
+    model: 0 | 1 | 2
+    x: number
+    z: number
+    yaw: number
+    speed: number
+    health: number
+    parkedIndex: number
+  },
+  occupied: new Set<number>(),
+
   // mission / police markers
   lastSeen: null as { x: number; z: number } | null,
-  mission: null as { x: number; z: number } | null,
+  mission: null as null | {
+    x: number
+    z: number
+    stage: 'goto' | 'register' | 'escape' | 'safehouse'
+    t0: number
+    heatPeak: number
+  },
   objective: '',
 
   // HUD helpers
@@ -145,6 +163,8 @@ export function resetCity(full = false) {
   RT.lastSeen = null
   RT.mission = null
   RT.objective = ''
+  RT.driving = null
+  RT.occupied.clear()
   if (full) {
     RT.cash = 350
     RT.busts = 0

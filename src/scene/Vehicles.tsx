@@ -102,14 +102,49 @@ export function TrafficCars() {
   )
 }
 
-/** Parked cars — static per model. */
+/** Parked cars — static per model; the player's current ride is hidden. */
+const parkedBuf: CarSlot[] = []
 export function ParkedCars() {
   return (
     <group>
       {CAR_URLS.map((url, model) => {
-        const cars = CITY.parked.filter((p) => p.model === model)
-        return <CarInstances key={url} url={url} capacity={cars.length} fill={() => cars} />
+        const cars = CITY.parked
+        let cap = 0
+        cars.forEach((p) => { if (p.model === model) cap++ })
+        return <CarInstances key={url} url={url} capacity={cap} fill={() => {
+          parkedBuf.length = 0
+          cars.forEach((p, idx) => {
+            if (p.model === model && !RT.occupied.has(idx)) parkedBuf.push(p)
+          })
+          return parkedBuf
+        }} />
       })}
+    </group>
+  )
+}
+
+/** The car the player is driving right now (all three models staged). */
+export function PlayerCar() {
+  const scenes = CAR_URLS.map((url) => useGLTF(url).scene)
+  const refs = useRef<(THREE.Group | null)[]>([])
+  useFrame(() => {
+    const v = RT.driving
+    refs.current.forEach((g, i) => {
+      if (!g) return
+      g.visible = !!v && v.model === i
+      if (v && v.model === i) {
+        g.position.set(v.x, 0, v.z)
+        g.rotation.y = v.yaw
+      }
+    })
+  })
+  return (
+    <group>
+      {scenes.map((scene, i) => (
+        <group key={i} ref={(el) => { refs.current[i] = el }} visible={false}>
+          <primitive object={scene.clone(true)} />
+        </group>
+      ))}
     </group>
   )
 }
