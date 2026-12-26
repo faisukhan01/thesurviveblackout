@@ -237,6 +237,9 @@ export default function Hud() {
         </div>
         <div className={`cops-label ${hud.wanted > 0 ? 'hot' : ''}`}>
           {hud.wanted > 0 ? `${hud.cops} UNITS RESPONDING` : 'NO CRIME REPORTED'}
+          <div className="ammo-chip" style={{ marginTop: 6, fontSize: 11, letterSpacing: 2, opacity: 0.85 }}>
+            {RT.reloadT > 0 ? 'RELOADING…' : `PISTOL ${RT.ammo}/12`}
+          </div>
         </div>
       </div>
 

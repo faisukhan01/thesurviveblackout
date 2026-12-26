@@ -22,6 +22,8 @@ export interface CopCarRT {
   b: number
   t: number
   chasing: boolean
+  fireT?: number
+  hp?: number
 }
 
 export interface PedRT {
@@ -41,6 +43,58 @@ export interface FootCopRT {
   z: number
   yaw: number
   speed: number
+  fireT: number
+  animT: number
+  down: boolean
+  downT: number
+  strafe: number
+  strafeT: number
+}
+
+export interface ApcRT {
+  x: number
+  z: number
+  yaw: number
+  speed: number
+  a: number
+  b: number
+  t: number
+  hp: number
+  burn: boolean
+  burnT: number
+  fireT: number
+  burstT: number
+  burstN: number
+  turretYaw: number
+  engineT: number
+}
+
+export interface Tracer {
+  x1: number
+  y1: number
+  z1: number
+  x2: number
+  y2: number
+  z2: number
+  life: number
+  hue: number // 0 warm (player) · 1 cold (police)
+}
+
+export interface Spark {
+  x: number
+  y: number
+  z: number
+  life: number
+  big: number
+}
+
+export interface SmokeFX {
+  x: number
+  y: number
+  z: number
+  life: number
+  max: number
+  big: number
 }
 
 export interface Subtitle { id: number; text: string; t: number }
@@ -64,6 +118,17 @@ export const RT = {
   sprint: false,
   stepT: 0,
 
+  // gunfight
+  aiming: false,
+  fireCd: 0,
+  ammo: 12,
+  reloadT: 0,
+  muzzleT: 0,
+  gunKick: 0,
+  hurtT: 0,
+  introT: 0, // >0 = spawn-in-action forced sprint
+  introYaw: 0,
+
   // crime economy
   cash: 350,
   wanted: 0,
@@ -84,7 +149,12 @@ export const RT = {
   traffic: [] as TrafficRT[],
   copCars: [] as CopCarRT[],
   footCops: [] as FootCopRT[],
+  apcs: [] as ApcRT[],
   peds: [] as PedRT[],
+  tracers: [] as Tracer[],
+  sparks: [] as Spark[],
+  smokes: [] as SmokeFX[],
+  kills: 0,
 
   // survival
   health: 100,
@@ -139,7 +209,7 @@ function blockLoop(cx: number, cz: number, r = 14.4) {
   ]
 }
 
-export function resetCity(full = false) {
+export function resetCity(full = false, action = false) {
   RT.px = CITY.spawn.x
   RT.pz = CITY.spawn.z
   RT.vx = 0
@@ -216,7 +286,46 @@ export function resetCity(full = false) {
   }
 
   RT.footCops = []
+  RT.apcs = []
+  RT.tracers = []
+  RT.sparks = []
+  RT.smokes = []
+  RT.kills = 0
+  RT.ammo = 12
+  RT.reloadT = 0
+  RT.fireCd = 0
+  RT.muzzleT = 0
+  RT.hurtT = 0
   RT.zone = zoneName(RT.px, RT.pz)
+
+  // ---- spawn-in-action: the city is already hunting you ----
+  if (action) {
+    RT.wanted = 3
+    RT.introT = 6.5
+    RT.introYaw = RT.camYaw
+    const fx = -Math.sin(RT.camYaw)
+    const fz = -Math.cos(RT.camYaw)
+    const near = (dx: number, dz: number) => ({
+      x: Math.max(-70, Math.min(70, RT.px + fx * dz + -fz * dx)),
+      z: Math.max(-70, Math.min(70, RT.pz + fz * dz + fx * dx)),
+    })
+    // foot units: two ahead cutting off, two behind
+    for (const [sx, sz] of [[6, 20], [-6, 20], [5, -24], [-5, -26]]) {
+      const p = near(sx, sz)
+      RT.footCops.push({ x: p.x, z: p.z, yaw: 0, speed: 4.6 + Math.random() * 0.8, fireT: 1.1 + Math.random() * 1.2, animT: Math.random() * 6, down: false, downT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2 })
+    }
+    // pursuit cruisers: one tailing, one blocking ahead
+    const tail = near(0, -26)
+    const block = near(4, 34)
+    for (const [p, node] of [[tail, nearestNode(tail.x, tail.z)], [block, nearestNode(block.x, block.z)]] as const) {
+      RT.copCars.push({ x: p.x, z: p.z, yaw: 0, speed: 12.5, a: node, b: node, t: 0, chasing: true })
+    }
+    // SWAT APC — the tank
+    const ap = near(10, -40)
+    const an = nearestNode(ap.x, ap.z)
+    RT.apcs.push({ x: ap.x, z: ap.z, yaw: 0, speed: 8.5, a: an, b: an, t: 0, hp: 520, burn: false, burnT: 0, fireT: 3.2, burstT: 0, burstN: 0, turretYaw: 0, engineT: 0 })
+    pushSub('DISPATCH: Shots fired, shots fired — all units converge!')
+  }
 }
 
 function rand(r: () => number) {

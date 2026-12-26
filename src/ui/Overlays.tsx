@@ -227,6 +227,30 @@ function BustedScreen() {
 }
 
 /* ---------------------------------------------------------------- results */
+function WastedScreen() {
+  const respawn = () => {
+    respawnAfterBust()
+    RT.wanted = 0
+    pushSub('You woke up at the safehouse. The city forgets fast.')
+    useStore.getState().setPhase('playing')
+    window.setTimeout(() => lockControls(), 350)
+  }
+  return (
+    <div className="screen-wrap" style={{ background: 'rgba(30,6,6,0.88)' }}>
+      <div className="panel w-full max-w-md p-8 text-center">
+        <div className="h2" style={{ color: 'var(--bad)', letterSpacing: '6px' }}>WASTED</div>
+        <div className="mt-3 text-sm text-white/75">Port Meridian keeps the change.</div>
+        <div className="mt-6 flex flex-col gap-2 text-sm text-white/75">
+          <div className="flex justify-between"><span>Cash on hand</span><span className="font-semibold">${RT.cash}</span></div>
+          <div className="flex justify-between"><span>Officers down</span><span className="font-semibold" style={{ color: 'var(--bad)' }}>{RT.kills}</span></div>
+        </div>
+        <button className="btn primary mt-8" onClick={respawn}>RESPAWN AT SAFEHOUSE</button>
+        <button className="btn mt-2" onClick={() => useStore.getState().setPhase('menu')}>Main Menu</button>
+      </div>
+    </div>
+  )
+}
+
 function ResultsScreen() {
   const result = useStore((s) => s.result)
   const setPhase = useStore((s) => s.setPhase)
@@ -256,4 +280,4 @@ function ResultsScreen() {
   )
 }
 
-export { PauseMenu, BustedScreen, MapScreen, ResultsScreen }
+export { PauseMenu, BustedScreen, MapScreen, ResultsScreen, WastedScreen }

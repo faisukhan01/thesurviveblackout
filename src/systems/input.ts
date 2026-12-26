@@ -6,6 +6,11 @@ export const Input = {
   touchSprint: false,
   mouseDX: 0,
   mouseDY: 0,
+  mouseLeft: false,
+  mouseRight: false,
+  fireQueued: false,
+  touchFire: false,
+  touchAim: false,
   isDown(code: string): boolean {
     return !!keys[code]
   },
@@ -61,15 +66,33 @@ export function attachInput(): () => void {
     Input.mouseDX += e.movementX || 0
     Input.mouseDY += e.movementY || 0
   }
+  const md = (e: MouseEvent) => {
+    if (e.button === 0) {
+      Input.mouseLeft = true
+      Input.fireQueued = true
+    }
+    if (e.button === 2) Input.mouseRight = true
+  }
+  const mu = (e: MouseEvent) => {
+    if (e.button === 0) Input.mouseLeft = false
+    if (e.button === 2) Input.mouseRight = false
+  }
+  const ctx = (e: Event) => e.preventDefault()
   window.addEventListener('keydown', kd)
   window.addEventListener('keyup', ku)
   window.addEventListener('blur', blur)
   window.addEventListener('mousemove', mm)
+  window.addEventListener('mousedown', md)
+  window.addEventListener('mouseup', mu)
+  window.addEventListener('contextmenu', ctx)
   return () => {
     window.removeEventListener('keydown', kd)
     window.removeEventListener('keyup', ku)
     window.removeEventListener('blur', blur)
     window.removeEventListener('mousemove', mm)
+    window.removeEventListener('mousedown', md)
+    window.removeEventListener('mouseup', mu)
+    window.removeEventListener('contextmenu', ctx)
     Input.clear()
   }
 }

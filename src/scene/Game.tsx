@@ -20,7 +20,10 @@ import PlayerRig, { lockControls, unlockControls } from './PlayerRig'
 import Character from './Character'
 import Sky from './Sky'
 import { TrafficCars, ParkedCars, PoliceCars } from './Vehicles'
-import { Peds, FootCops } from './Peds'
+import { Peds, FootCops, Apcs } from './Peds'
+import CombatFx from './CombatFx'
+import { playerFire, updateCombatFx } from '../systems/combat'
+import { Sfx } from '../systems/sfx'
 import Effects from './Effects'
 import { NightMatSync } from './nightmats'
 
@@ -147,12 +150,22 @@ function GameLoop() {
     if (phase === 'playing') {
       updateDayNight(dt)
       updatePlayer(dt, camera as THREE.PerspectiveCamera)
+      if (Input.fireQueued) {
+        Input.fireQueued = false
+        playerFire()
+      }
+      if (Input.touchFire) playerFire()
+      if (Input.consumePress('KeyR') && RT.ammo < 12) {
+        RT.reloadT = 1.25
+        Sfx.reload()
+      }
       updateRobbery(dt)
       updateVehicle(dt)
       updateTraffic(dt)
       updateCopCars(dt)
       updatePeds(dt)
       updatePolice(dt)
+      updateCombatFx(dt)
       updateMission(dt)
       RT.zone = zoneName(RT.px, RT.pz)
     } else {
@@ -271,6 +284,8 @@ export default function Game() {
         <PoliceCars />
         <Peds />
         <FootCops />
+        <Apcs />
+        <CombatFx />
         <PlayerRig />
         <Suspense fallback={null}>
           <Character />

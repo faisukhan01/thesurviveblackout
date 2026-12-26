@@ -23,24 +23,45 @@ export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
   Input.mouseDX = 0
   Input.mouseDY = 0
 
+  // aiming (hold right mouse / AIM touch button)
+  RT.aiming = (Input.mouseRight || Input.touchAim) && !RT.driving && RT.introT <= 0
+
+  // spawn-in-action: forced sprint until any input
+  let introForward = false
+  if (RT.introT > 0) {
+    RT.introT -= dt
+    RT.camYaw = RT.introYaw
+    introForward = true
+    if (Input.isDown('KeyW') || Input.isDown('KeyA') || Input.isDown('KeyS') || Input.isDown('KeyD') || Input.mouseLeft) {
+      RT.introT = 0
+    }
+  }
+
   const iF =
     ((Input.isDown('KeyW') || Input.isDown('ArrowUp')) ? 1 : 0) -
     ((Input.isDown('KeyS') || Input.isDown('ArrowDown')) ? 1 : 0)
   const iR =
     ((Input.isDown('KeyD') || Input.isDown('ArrowRight')) ? 1 : 0) -
     ((Input.isDown('KeyA') || Input.isDown('ArrowLeft')) ? 1 : 0)
+  let iFv = iF
+  let iRv = iR
+  if (introForward) {
+    iFv = 1
+    iRv = 0
+  }
   RT.sprint =
-    (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight') || Input.touchSprint) &&
-    iF > 0 &&
-    RT.stamina > 1
+    ((Input.isDown('ShiftLeft') || Input.isDown('ShiftRight') || Input.touchSprint || introForward) &&
+      iF > 0 &&
+      RT.stamina > 1) ||
+    introForward
 
   const fx = -Math.sin(RT.camYaw)
   const fz = -Math.cos(RT.camYaw)
   const rX = -fz
   const rZ = fx
 
-  let wx = fx * iF + rX * iR
-  let wz = fz * iF + rZ * iR
+  let wx = fx * iFv + rX * iRv
+  let wz = fz * iFv + rZ * iRv
   const wl = Math.hypot(wx, wz)
   if (wl > 1) {
     wx /= wl
@@ -49,7 +70,7 @@ export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
 
   if (RT.sprint && wl > 0) RT.stamina = Math.max(0, RT.stamina - dt * 15)
   else RT.stamina = Math.min(100, RT.stamina + dt * 10)
-  const spd = RT.sprint ? 6.4 : 3.6
+  const spd = RT.aiming ? 2.8 : RT.sprint ? 6.4 : 3.6
   const k = Math.min(1, dt * 9)
   RT.vx += (wx * spd - RT.vx) * k
   RT.vz += (wz * spd - RT.vz) * k
@@ -63,6 +84,13 @@ export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
   const speed = Math.hypot(RT.vx, RT.vz)
   RT.moving = speed > 0.5
   RT.animState = RT.sprint && speed > 3.4 ? 'run' : RT.moving ? 'walk' : 'idle'
+  if (RT.hurtT > 0) RT.hurtT = Math.max(0, RT.hurtT - dt)
+  RT.gunKick = Math.max(0, RT.gunKick - dt * 5)
+  RT.fireCd = Math.max(0, RT.fireCd - dt)
+  if (RT.reloadT > 0) {
+    RT.reloadT -= dt
+    if (RT.reloadT <= 0) RT.ammo = 12
+  }
 
   if (RT.moving) {
     const targetYaw = Math.atan2(RT.vx, RT.vz)

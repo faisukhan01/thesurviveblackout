@@ -12,7 +12,7 @@ export function launchGame() {
     AudioEngine.uiStart()
     AudioEngine.setMenuMusic(false)
   })
-  resetCity(true)
+  resetCity(true, true)
   useStore.getState().setPhase('playing')
   lockControls()
 }
