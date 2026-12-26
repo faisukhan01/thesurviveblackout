@@ -19,6 +19,15 @@ export interface BuildingDef {
   d: number
   h: number
 }
+export interface Tree {
+  x: number
+  z: number
+}
+export interface Bench {
+  x: number
+  z: number
+  rot: 0 | 1
+}
 
 export interface ShopDef {
   id: string
