@@ -99,9 +99,9 @@ class SfxImpl {
   }
 
   shot(kind: 'pistol' | 'rifle' | 'far', x?: number, z?: number) {
-    if (kind === 'pistol') this.play('shot_pistol', undefined, undefined, 0.95, 30)
-    else if (kind === 'rifle') this.play('shot_rifle', x, z, 0.85, 26)
-    else this.play('shot_far', x, z, 0.7, 40)
+    if (kind === 'pistol') this.play('shot_pistol', undefined, undefined, 1.0, 30)
+    else if (kind === 'rifle') this.play('shot_rifle', x, z, 0.9, 34)
+    else this.play('shot_far', x, z, 0.75, 52)
   }
   impact(x: number, z: number) {
     this.play('impact', x, z, 0.7, 22)

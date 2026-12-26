@@ -9,6 +9,7 @@ import { updateRobbery } from '../systems/robbery'
 import { updateDayNight } from '../systems/daynight'
 import { updateTraffic, updateCopCars } from '../systems/traffic'
 import { updatePeds } from '../systems/peds'
+import { updateGangs } from '../systems/gangs'
 import { updatePolice } from '../systems/police'
 import { updateVehicle } from '../systems/vehicle'
 import { updateMission } from '../systems/mission'
@@ -20,7 +21,7 @@ import PlayerRig, { lockControls, unlockControls } from './PlayerRig'
 import Character from './Character'
 import Sky from './Sky'
 import { TrafficCars, ParkedCars, PoliceCars } from './Vehicles'
-import { Peds, FootCops, Apcs } from './Peds'
+import { Peds, FootCops, Apcs, Gangs } from './Peds'
 import CombatFx from './CombatFx'
 import { playerFire, updateCombatFx } from '../systems/combat'
 import { Sfx } from '../systems/sfx'
@@ -164,6 +165,7 @@ function GameLoop() {
       updateTraffic(dt)
       updateCopCars(dt)
       updatePeds(dt)
+      updateGangs(dt)
       updatePolice(dt)
       updateCombatFx(dt)
       updateMission(dt)
@@ -283,6 +285,7 @@ export default function Game() {
         <ParkedCars />
         <PoliceCars />
         <Peds />
+        <Gangs />
         <FootCops />
         <Apcs />
         <CombatFx />

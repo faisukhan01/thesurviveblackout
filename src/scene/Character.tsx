@@ -36,7 +36,8 @@ export default function Character() {
       if ((o as THREE.Bone).isBone) bs[o.name] = o as THREE.Bone
     })
     bones.current = bs
-    const hand = bs['mixamorigRightHand']
+    // bone names use the Mixamo "mixamorig:…" colon form (fall back to the stripped form)
+    const hand = bs['mixamorig:RightHand'] ?? bs['mixamorigRightHand']
     if (hand) {
       const holder = new THREE.Group()
       holder.name = 'gunholder'
@@ -49,8 +50,8 @@ export default function Character() {
     // cache rest dirs for the aim pose (bone +Y axis in model space)
     const cache: { dir: THREE.Vector3; parentQ: THREE.Quaternion; localQ: THREE.Quaternion }[] = []
     scene.updateMatrixWorld(true)
-    for (const key of ['RightArm', 'RightForeArm']) {
-      const bone = bs[`mixamorig${key}`]
+    for (const key of [':RightArm', ':RightForeArm']) {
+      const bone = bs[`mixamorig${key}`] ?? bs[`mixamorig${key.slice(1)}`]
       if (!bone) continue
       const wq = new THREE.Quaternion()
       bone.getWorldQuaternion(wq)
@@ -126,8 +127,8 @@ export default function Character() {
     mixer.update(dt)
     // aim override: force the gun arm onto the aim line while RMB held
     if (RT.aiming && aimCache.current.length === 2) {
-      const arm = bones.current['mixamorigRightArm']
-      const fore = bones.current['mixamorigRightForeArm']
+      const arm = bones.current['mixamorig:RightArm'] ?? bones.current['mixamorigRightArm']
+      const fore = bones.current['mixamorig:RightForeArm'] ?? bones.current['mixamorigRightForeArm']
       const targets = [AIM_DIR, AIM_FORE]
       aimCache.current.forEach((c, idx) => {
         const bone = idx === 0 ? arm : fore

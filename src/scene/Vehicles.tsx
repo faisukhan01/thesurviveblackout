@@ -8,7 +8,7 @@ import { registerScene } from './nightmats'
 
 const CAR_URLS = ['/models/cars/sedan.glb', '/models/cars/suv.glb', '/models/cars/taxi.glb']
 const POLICE_URL = '/models/cars/police.glb'
-const TRAFFIC_MAX = 14
+const TRAFFIC_MAX = 24
 
 const UP = new THREE.Vector3(0, 1, 0)
 const _q = new THREE.Quaternion()

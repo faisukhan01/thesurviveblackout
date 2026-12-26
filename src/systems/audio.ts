@@ -38,6 +38,8 @@ class AudioEngineImpl {
   private sirenOsc2!: Tone.Oscillator
   private sirenPan!: Tone.Panner
   private sirenGain!: Tone.Gain
+  private sirenPlayer: Tone.Player | null = null
+  private sirenLoopReady = false
   private alarmGain!: Tone.Gain
   private engineOsc!: Tone.Oscillator
   private engineNoise!: Tone.Noise
@@ -147,6 +149,19 @@ class AudioEngineImpl {
     this.sirenOsc.connect(sFilter)
     this.sirenOsc2.connect(sFilter)
     sFilter.connect(this.sirenPan).connect(this.sirenGain).connect(this.actBus)
+
+    // prefer a real recorded wail (public/audio/siren_loop.ogg) — synthesized
+    // oscillators stay as the fallback when the sample is unavailable
+    new Tone.ToneAudioBuffer('/audio/siren_loop.ogg', (buf) => {
+      if (!buf.loaded || this.sirenLoopReady) return
+      this.sirenLoopReady = true
+      try {
+        this.sirenOsc.stop()
+        this.sirenOsc2.stop()
+      } catch { /* already stopped */ }
+      this.sirenPlayer = new Tone.Player({ url: buf, loop: true }).connect(this.sirenPan)
+      this.sirenPlayer.start()
+    })
   }
 
   /** Continuous wail; intensity 0..1 by chase proximity, pan -1..1 by direction. */
@@ -156,7 +171,8 @@ class AudioEngineImpl {
     const target = intensity > 0 ? 0.05 + intensity * 0.22 : 0
     this.sirenGain.gain.rampTo(target, 0.4)
     this.sirenPan.pan.rampTo(Math.max(-1, Math.min(1, pan)), 0.3)
-    // wail sweep
+    if (this.sirenLoopReady) return // recorded wail loops on its own
+    // synthesized wail sweep (fallback)
     const f = this.sirenOsc.frequency
     const f2 = this.sirenOsc2.frequency
     f.cancelScheduledValues(t)

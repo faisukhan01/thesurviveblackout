@@ -26,10 +26,18 @@ OFL licence files ship inside the `@fontsource/*` npm packages
 
 ## Audio
 
-All sound is **synthesized at runtime with Tone.js / Web Audio** — menu theme,
-city bed (traffic, birds, crickets, wind), police siren, robbery alarm, engine,
-footsteps, cash register, UI sounds, mission stingers, police radio blips.
-**No audio samples are bundled** (0 files → 0 licensing risk).
+Weapon & impact SFX ship as **real recorded field samples** processed into
+OGG (`public/audio/*.ogg`), layered with the Tone.js runtime ambience:
+
+| Sample set | Source | Licence | Use in game |
+| --- | --- | --- | --- |
+| Gunshots (`.22 Pistol`, `.22 Magnum`, `Unkown`) — field recordings | [OpenGameArt “Gunshots” by kurt](https://opengameart.org/content/gunshots) | CC0 (public domain) | `shot_pistol`, `shot_rifle`, `shot_far` (echo-tail variants) |
+| “2 High Quality Explosions” | [OpenGameArt by Michel Baradari](https://opengameart.org/content/2-high-quality-explosions) | CC-BY 3.0 — credit Michel Baradari | `explosion` (car/APC blasts) |
+| “Sirens and Alarm Noise” | [OpenGameArt (CC0)](https://opengameart.org/content/sirens-and-alarm-noise) | CC0 | `siren_loop` (police wail loop) + alarm material |
+| Prepared SFX Library | [OpenGameArt “The Free Firearm Sound Library”](https://opengameart.org/content/the-free-firearm-sound-library) | CC0 (public domain) | extra pistol/rifle/reload takes if used |
+
+Ambient layers (menu theme, city bed, footsteps, cash register, UI, radio
+blips, mission stingers) remain **synthesized at runtime with Tone.js**.
 
 ## Libraries (all open-source, per package.json)
 

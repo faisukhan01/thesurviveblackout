@@ -105,6 +105,7 @@ function MainMenu() {
           {bestCash > 0 && <span className="chip" style={{ color: 'var(--gold)' }}>BEST HAUL ${bestCash.toLocaleString()}</span>}
           <span className="chip">WASD MOVE</span>
           <span className="chip">MOUSE LOOK</span>
+          <span className="chip">RMB AIM · LMB FIRE</span>
           <span className="chip">SHIFT SPRINT</span>
           <span className="chip">E INTERACT</span>
           <span className="chip">F3 STATS</span>
@@ -145,11 +146,20 @@ function HowTo() {
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm text-white/70 sm:grid-cols-2">
           <div><span className="kbd">W A S D</span> move · drive</div>
           <div><span className="kbd">MOUSE</span> look</div>
+          <div><span className="kbd">RMB</span> hold to aim — pistol fires</div>
+          <div><span className="kbd">LMB</span> shoot while aiming</div>
+          <div><span className="kbd">R</span> reload — 12 rounds</div>
           <div><span className="kbd">SHIFT</span> sprint — stamina burns fast</div>
           <div><span className="kbd">E</span> interact · rob · enter vehicle</div>
           <div><span className="kbd">ESC</span> pause</div>
-          <div><span className="kbd">F3</span> performance overlay</div>
         </div>
+
+        <h3 className="hud-label mt-7">RIVAL GANGS</h3>
+        <p className="hud-sub mt-2">
+          Red-jacketed gang members work every block of Port Meridian. They open fire on sight —
+          take cover, aim with <span className="kbd">RMB</span> and fight back: each rival down pays
+          a bounty. Cops will come for whoever is still standing.
+        </p>
 
         <h3 className="hud-label mt-7">THE HEAT</h3>
         <p className="hud-sub mt-2">
@@ -291,7 +301,7 @@ function Credits() {
         <div className="hud-sub mt-4 flex flex-col gap-2">
           <div>3D city, vehicles & props — modeled in Blender for this project (original).</div>
           <div>Character — three.js examples “Vanguard” (recolored in-engine); rig &amp; clips via Mixamo.</div>
-          <div>Audio — 100% synthesized in-browser with Tone.js (no samples, no licensing risk).</div>
+          <div>Audio — real recorded field samples: firearm recordings, sirens &amp; explosions (CC0 / CC-BY, see ASSET_CREDITS.md); ambience &amp; music via Tone.js.</div>
           <div>Fonts — Barlow Condensed &amp; Inter (Google Fonts, SIL OFL licence).</div>
           <div>Engine — three.js + React Three Fiber + Zustand + Tailwind, built with Vite.</div>
           <div>Full licence records: ASSET_CREDITS.md in the repository.</div>

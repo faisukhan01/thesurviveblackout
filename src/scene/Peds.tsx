@@ -8,8 +8,9 @@ import { pedAnim } from '../systems/peds'
 
 useGLTF.preload('./models/soldier.glb')
 const MODEL_OFFSET = Math.PI
-const PEDS_MAX = 14
-const COPS_MAX = 4
+const PEDS_MAX = 30
+const COPS_MAX = 8
+const GANGS_MAX = 10
 
 const AIM_DIR = new THREE.Vector3(0.02, -0.12, 1).normalize()
 const AIM_FORE = new THREE.Vector3(0.0, -0.1, 1).normalize()
@@ -41,7 +42,7 @@ function Rig({
     })
     bones.current = bs
     if (armed) {
-      const hand = bs['mixamorigRightHand']
+      const hand = bs['mixamorig:RightHand'] ?? bs['mixamorigRightHand']
       if (hand) {
         const holder = new THREE.Group()
         holder.name = 'gunholder'
@@ -53,8 +54,8 @@ function Rig({
       }
       const cache: { dir: THREE.Vector3; parentQ: THREE.Quaternion; localQ: THREE.Quaternion }[] = []
       scene.updateMatrixWorld(true)
-      for (const key of ['RightArm', 'RightForeArm']) {
-        const bone = bs[`mixamorig${key}`]
+      for (const key of [':RightArm', ':RightForeArm']) {
+        const bone = bs[`mixamorig${key}`] ?? bs[`mixamorig${key.slice(1)}`]
         if (!bone) continue
         const wq = new THREE.Quaternion()
         bone.getWorldQuaternion(wq)
@@ -119,9 +120,9 @@ function Rig({
     if (current.current) current.current.timeScale = src.anim === 'run' ? 1.15 : 1.05
     mixer.update(dt)
     // armed rigs aim at the player while in combat range
-    if (armed && aimCache.current.length === 2 && bones.current['mixamorigRightArm']) {
-      const arm = bones.current['mixamorigRightArm']
-      const fore = bones.current['mixamorigRightForeArm']
+    if (armed && aimCache.current.length === 2 && bones.current['mixamorig:RightArm']) {
+      const arm = bones.current['mixamorig:RightArm'] ?? bones.current['mixamorigRightArm']
+      const fore = bones.current['mixamorig:RightForeArm'] ?? bones.current['mixamorigRightForeArm']
       const targets = [AIM_DIR, AIM_FORE]
       aimCache.current.forEach((c, idx) => {
         const bone = idx === 0 ? arm : fore
@@ -210,6 +211,31 @@ export function Apcs() {
         <primitive key={i} object={slot.holder} />
       ))}
     </>
+  )
+}
+
+/** Rival gang members — red-jacketed hostiles that shoot on sight. */
+export function Gangs() {
+  const gangCount = RT.gangs.length
+  return (
+    <group>
+      {Array.from({ length: GANGS_MAX }, (_, i) => (
+        <Rig
+          key={`gang${i}`}
+          index={i}
+          count={gangCount || GANGS_MAX}
+          tint="#d8352a"
+          armed
+          getSource={(i) => {
+            const g = RT.gangs[i]
+            if (!g) return null
+            if (g.down) return null
+            const d = Math.hypot(g.x - RT.px, g.z - RT.pz)
+            return { x: g.x, z: g.z, yaw: g.yaw, anim: d < 26 ? 'run' : 'walk', aim: d < 22 }
+          }}
+        />
+      ))}
+    </group>
   )
 }
 

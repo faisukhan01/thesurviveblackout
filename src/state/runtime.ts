@@ -51,6 +51,14 @@ export interface FootCopRT {
   strafeT: number
 }
 
+/** Rival gang member — red-jacketed hostile that roams a block and shoots on sight. */
+export interface GangRT extends FootCopRT {
+  hp: number
+  corners: { x: number; z: number }[]
+  ci: number
+  aggro: boolean
+}
+
 export interface ApcRT {
   x: number
   z: number
@@ -111,7 +119,7 @@ export const RT = {
   vx: 0,
   vz: 0,
   camYaw: 0.6,
-  camPitch: 0.14,
+  camPitch: 0.04,
   charYaw: Math.PI,
   animState: 'idle' as 'idle' | 'walk' | 'run',
   moving: false,
@@ -151,6 +159,7 @@ export const RT = {
   footCops: [] as FootCopRT[],
   apcs: [] as ApcRT[],
   peds: [] as PedRT[],
+  gangs: [] as GangRT[],
   tracers: [] as Tracer[],
   sparks: [] as Spark[],
   smokes: [] as SmokeFX[],
@@ -215,7 +224,7 @@ export function resetCity(full = false, action = false) {
   RT.vx = 0
   RT.vz = 0
   RT.camYaw = 0.6
-  RT.camPitch = 0.14
+  RT.camPitch = 0.04
   RT.charYaw = Math.PI
   RT.animState = 'idle'
   RT.wanted = 0
@@ -243,9 +252,9 @@ export function resetCity(full = false, action = false) {
     RT.nightBlend = 1
   }
 
-  // ---- traffic ----
+  // ---- traffic (bustling streets) ----
   RT.traffic = []
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 22; i++) {
     const a = (i * 7 + 3) % ROAD_NODES.length
     const neighbors = neighborsOf(a)
     const b = neighbors[Math.floor(rand(Math.random) * neighbors.length)]
@@ -258,7 +267,7 @@ export function resetCity(full = false, action = false) {
 
   // ---- police patrol cars ----
   RT.copCars = []
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const a = (i * 5 + 1) % ROAD_NODES.length
     const neighbors = neighborsOf(a)
     const b = neighbors[Math.floor(rand(Math.random) * neighbors.length)]
@@ -268,12 +277,12 @@ export function resetCity(full = false, action = false) {
     })
   }
 
-  // ---- pedestrians ----
+  // ---- pedestrians (busy sidewalks) ----
   RT.peds = []
   const loopCenters = [
-    [-44, 0], [0, -44], [44, 0], [0, 44], [44, -44], [44, 44], [-44, 44],
+    [-44, 0], [0, -44], [44, 0], [0, 44], [44, -44], [44, 44], [-44, 44], [-44, -44],
   ]
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 26; i++) {
     const c = loopCenters[i % loopCenters.length]
     const corners = blockLoop(c[0], c[1], 14.2 + rand(Math.random) * 0.8)
     const ci = Math.floor(rand(Math.random) * 4)
@@ -291,6 +300,9 @@ export function resetCity(full = false, action = false) {
   RT.sparks = []
   RT.smokes = []
   RT.kills = 0
+
+  // ---- rival gangs: red hostiles roaming the blocks ----
+  spawnGangs()
   RT.ammo = 12
   RT.reloadT = 0
   RT.fireCd = 0
@@ -325,6 +337,27 @@ export function resetCity(full = false, action = false) {
     const an = nearestNode(ap.x, ap.z)
     RT.apcs.push({ x: ap.x, z: ap.z, yaw: 0, speed: 8.5, a: an, b: an, t: 0, hp: 520, burn: false, burnT: 0, fireT: 3.2, burstT: 0, burstN: 0, turretYaw: 0, engineT: 0 })
     pushSub('DISPATCH: Shots fired, shots fired — all units converge!')
+  }
+}
+
+/** Seed the city with red gang rivals spread across the sidewalk loops. */
+function spawnGangs() {
+  RT.gangs = []
+  const centers = [
+    [-44, 0], [0, -44], [44, 0], [0, 44], [44, -44], [44, 44], [-44, 44], [-44, -44],
+  ]
+  for (let i = 0; i < 9; i++) {
+    const c = centers[i % centers.length]
+    const corners = blockLoop(c[0], c[1], 13.6 + rand(Math.random) * 1.2)
+    const ci = Math.floor(rand(Math.random) * 4)
+    const start = corners[ci]
+    RT.gangs.push({
+      x: start.x + rand(Math.random) * 3, z: start.z + rand(Math.random) * 3,
+      yaw: 0, speed: 3.6 + rand(Math.random) * 0.8,
+      fireT: 1 + rand(Math.random) * 1.5, animT: rand(Math.random) * 6,
+      down: false, downT: 0, strafe: rand(Math.random) < 0.5 ? 1 : -1, strafeT: 2,
+      hp: 42, corners, ci, aggro: false,
+    })
   }
 }
 

@@ -1,4 +1,4 @@
-import { RT } from '../state/runtime'
+import { RT, pushSub } from '../state/runtime'
 import { Sfx } from './sfx'
 import { useStore } from '../state/store'
 
@@ -53,8 +53,8 @@ export function playerFire() {
   const mz = RT.pz + fz * 0.6
   const my = 1.4
 
-  const hits: { d: number; kind: 'cop' | 'car' | 'apc' | 'ped'; i: number; x: number; z: number }[] = []
-  const consider = (x: number, z: number, kind: 'cop' | 'car' | 'apc' | 'ped', i: number) => {
+  const hits: { d: number; kind: 'cop' | 'car' | 'apc' | 'ped' | 'gang'; i: number; x: number; z: number }[] = []
+  const consider = (x: number, z: number, kind: 'cop' | 'car' | 'apc' | 'ped' | 'gang', i: number) => {
     const dx = x - RT.px
     const dz = z - RT.pz
     const d = Math.hypot(dx, dz)
@@ -65,6 +65,9 @@ export function playerFire() {
   }
   RT.footCops.forEach((c, i) => {
     if (!c.down) consider(c.x, c.z, 'cop', i)
+  })
+  RT.gangs.forEach((g, i) => {
+    if (!g.down) consider(g.x, g.z, 'gang', i)
   })
   RT.copCars.forEach((c, i) => consider(c.x, c.z, 'car', i))
   RT.apcs.forEach((c, i) => {
@@ -89,6 +92,18 @@ export function playerFire() {
       cop.down = true
       cop.downT = 0
       RT.kills++
+      Sfx.hurt(t.x, t.z)
+    }
+  } else if (t.kind === 'gang') {
+    const gang = RT.gangs[t.i]
+    gang.hp -= 18 * falloff
+    if (gang.hp <= 0 && !gang.down) {
+      gang.down = true
+      gang.downT = 0
+      RT.kills++
+      const bounty = 60 + Math.floor(Math.random() * 60)
+      RT.cash += bounty
+      pushSub(`Rival gang member down — +$${bounty}`)
       Sfx.hurt(t.x, t.z)
     }
   } else if (t.kind === 'car') {
@@ -142,6 +157,30 @@ export function copFire(x: number, z: number, mul = 1) {
     Sfx.impact(bx, bz)
   }
   Sfx.shot(d > 24 ? 'far' : 'rifle', x, z)
+}
+
+/** A rival gang member fires at the player — red tracer. */
+export function gangFire(g: { x: number; z: number }) {
+  const dx = RT.px - g.x
+  const dz = RT.pz - g.z
+  const d = Math.hypot(dx, dz) || 1
+  const sx = g.x + (dx / d) * 0.55
+  const sz = g.z + (dz / d) * 0.55
+  const hit = Math.random() < Math.max(0.14, 0.5 - d / 46)
+  if (hit) {
+    spawnTracer(sx, 1.35, sz, RT.px + (Math.random() - 0.5) * 0.3, 1.2, RT.pz + (Math.random() - 0.5) * 0.3, 2)
+    hurtPlayer(4 + Math.random() * 5)
+    Sfx.hurt(RT.px, RT.pz)
+  } else {
+    const miss = (Math.random() - 0.5) * 3.6
+    spawnTracer(sx, 1.35, sz, RT.px + (dx / d) * 7 + (dz / d) * miss, 0.4 + Math.random() * 1.8, RT.pz + (dz / d) * 7 - (dx / d) * miss, 2)
+    Sfx.whiz()
+    const bx = RT.px + (dx / d) * 9 + (Math.random() - 0.5) * 5
+    const bz = RT.pz + (dz / d) * 9 + (Math.random() - 0.5) * 5
+    spawnSpark(bx, 0.3 + Math.random() * 1.5, bz)
+    Sfx.impact(bx, bz)
+  }
+  Sfx.shot(d > 24 ? 'far' : 'rifle', g.x, g.z)
 }
 
 /** APC turret burst round. */

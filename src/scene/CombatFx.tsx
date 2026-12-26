@@ -25,8 +25,15 @@ export default function CombatFx() {
     m.opacity = 0.55
     return m
   }, [tracerMat])
+  const tracerMat3 = useMemo(() => {
+    const m = tracerMat.clone()
+    m.color.set('#ff6a55')
+    m.opacity = 0.7
+    return m
+  }, [tracerMat])
   const linesWarm = useMemo(() => new THREE.LineSegments(tracerGeo, tracerMat), [tracerGeo, tracerMat])
   const linesCold = useMemo(() => new THREE.LineSegments(tracerGeo, tracerMat2), [tracerGeo, tracerMat2])
+  const linesGang = useMemo(() => new THREE.LineSegments(tracerGeo, tracerMat3), [tracerGeo, tracerMat3])
 
   const sparkGeo = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -79,6 +86,7 @@ export default function CombatFx() {
     const pos = tracerGeo.getAttribute('position') as THREE.BufferAttribute
     let w = 0
     let c = 0
+    let g = 0
     for (const t of RT.tracers) {
       if (t.hue === 0 && w < MAX_TRACERS) {
         pos.setXYZ(w * 2, t.x1, t.y1, t.z1)
@@ -88,14 +96,20 @@ export default function CombatFx() {
         pos.setXYZ((MAX_TRACERS - 1 - c) * 2, t.x1, t.y1, t.z1)
         pos.setXYZ((MAX_TRACERS - 1 - c) * 2 + 1, t.x2, t.y2, t.z2)
         c++
+      } else if (t.hue === 2 && g < MAX_TRACERS) {
+        pos.setXYZ((MAX_TRACERS - 1 - g) * 2, t.x1, t.y1, t.z1)
+        pos.setXYZ((MAX_TRACERS - 1 - g) * 2 + 1, t.x2, t.y2, t.z2)
+        g++
       }
     }
     for (let i = w * 2; i < MAX_TRACERS * 2; i++) pos.setXYZ(i, 0, -999, 0)
     pos.needsUpdate = true
     linesWarm.visible = w > 0
     linesCold.visible = c > 0
+    linesGang.visible = g > 0
     linesWarm.geometry.setDrawRange(0, w * 2)
     linesCold.geometry.setDrawRange(0, c * 2)
+    linesGang.geometry.setDrawRange(0, g * 2)
 
     const sp = sparkGeo.getAttribute('position') as THREE.BufferAttribute
     let m = 0
@@ -139,6 +153,7 @@ export default function CombatFx() {
     <group>
       <primitive object={linesWarm} />
       <primitive object={linesCold} />
+      <primitive object={linesGang} />
       <primitive object={sparkPts} />
       {smokePool.map((s, i) => (
         <primitive key={i} object={s} />
