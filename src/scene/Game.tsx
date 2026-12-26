@@ -172,6 +172,10 @@ function GameLoop() {
           zone: RT.zone,
           prompt: RT.prompt,
           robProgress: RT.robProgress,
+          health: Math.round(RT.health),
+          armor: Math.round(RT.armor),
+          stamina: Math.round(RT.stamina),
+          objective: RT.objective,
         })
         const now = performance.now() / 1000
         const subs = RT.subs.filter((s) => now - s.t < 7).map((s) => ({ id: s.id, text: s.text }))

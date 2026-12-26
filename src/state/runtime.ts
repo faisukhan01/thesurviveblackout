@@ -86,8 +86,18 @@ export const RT = {
   footCops: [] as FootCopRT[],
   peds: [] as PedRT[],
 
+  // survival
+  health: 100,
+  armor: 0,
+  stamina: 100,
+
+  // mission / police markers
+  lastSeen: null as { x: number; z: number } | null,
+  mission: null as { x: number; z: number } | null,
+  objective: '',
+
   // HUD helpers
-  zone: 'CENTRAL PLAZA',
+  zone: 'CIVIC PLAZA',
   subs: [] as Subtitle[],
   subId: 1,
 }
@@ -130,6 +140,11 @@ export function resetCity(full = false) {
   RT.prompt = ''
   RT.subs.length = 0
   RT.shopCd.clear()
+  RT.health = 100
+  RT.stamina = 100
+  RT.lastSeen = null
+  RT.mission = null
+  RT.objective = ''
   if (full) {
     RT.cash = 350
     RT.busts = 0

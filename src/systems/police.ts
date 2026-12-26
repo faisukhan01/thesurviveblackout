@@ -49,6 +49,7 @@ export function updatePolice(dt: number) {
     const dz = RT.pz - cop.z
     const d = Math.hypot(dx, dz)
     if (d < 24 && RT.wanted > 0) seen = true
+    if (d < 2.2 && RT.wanted > 0) RT.health = Math.max(0, RT.health - dt * 16)
     if (d > 0.01) {
       pos.x = cop.x + (dx / d) * cop.speed * dt
       pos.z = cop.z + (dz / d) * cop.speed * dt
@@ -79,6 +80,7 @@ export function updatePolice(dt: number) {
   // heat decay: stay out of sight long enough and stars cool down
   if (seen) {
     RT.heatT = 0
+    RT.lastSeen = { x: RT.px, z: RT.pz }
   } else {
     RT.heatT += dt
     if (RT.heatT > 14 && RT.wanted > 0) {
@@ -101,6 +103,8 @@ export function bust() {
 
 export function respawnAfterBust() {
   RT.bustFlag = false
+  RT.health = 100
+  RT.stamina = 100
   RT.wanted = 0
   RT.heatT = 0
   RT.arrestT = 0

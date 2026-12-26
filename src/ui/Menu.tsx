@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react'
 import { AudioEngine } from '../systems/audio'
 import { resetCity } from '../state/runtime'
-import { useStore } from '../state/store'
+import { useStore, loadBest } from '../state/store'
 import { lockControls } from '../scene/PlayerRig'
 
 /** Shared launch flow. */
@@ -16,98 +17,161 @@ export function launchGame() {
   lockControls()
 }
 
-export function backToMenu() {
-  useStore.getState().setPhase('menu')
-}
-
 const TOD = ['DAY', 'NIGHT', 'AUTO'] as const
+
+/* ---------------------------------------------------------------- main menu */
+
+type Item = { label: string; action: () => void; primary?: boolean }
 
 function MainMenu() {
   const setPhase = useStore((s) => s.setPhase)
   const setSettingsFrom = useStore((s) => s.setSettingsFrom)
   const bestCash = useStore((s) => s.bestCash)
+  const [idx, setIdx] = useState(0)
+
+  const items: Item[] = [
+    { label: 'New Game', action: launchGame, primary: true },
+    {
+      label: 'Story',
+      action: () => {
+        AudioEngine.uiClick()
+        setSettingsFrom('menu')
+        setPhase('howto')
+      },
+    },
+    {
+      label: 'Settings',
+      action: () => {
+        AudioEngine.uiClick()
+        setSettingsFrom('menu')
+        setPhase('settings')
+      },
+    },
+    {
+      label: 'Credits',
+      action: () => {
+        AudioEngine.uiClick()
+        setSettingsFrom('menu')
+        setPhase('credits')
+      },
+    },
+  ]
+
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowDown') {
+        setIdx((i) => (i + 1) % items.length)
+        AudioEngine.uiHover()
+      } else if (e.code === 'ArrowUp') {
+        setIdx((i) => (i - 1 + items.length) % items.length)
+        AudioEngine.uiHover()
+      } else if (e.code === 'Enter' || e.code === 'Space') {
+        items[idx].action()
+      }
+    }
+    window.addEventListener('keydown', kd)
+    return () => window.removeEventListener('keydown', kd)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx])
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-black/55 via-black/25 to-black/85 px-6">
-      <div className="title-main text-[clamp(3.2rem,11vw,8rem)]">THE 1%</div>
-      <div className="title-sub mt-3 text-[clamp(0.75rem,2.2vw,1.2rem)]">CRIME CITY</div>
-      <div className="mt-1.5 text-[10px] tracking-[0.4em] text-white/30">
-        V3.0 — OPEN CITY · ROBBERY · POLICE PURSUIT · DAY &amp; NIGHT
-      </div>
-      <p className="mt-6 max-w-md text-center text-sm leading-relaxed text-white/55">
-        Hit the counters, stack the cash, dodge the heat. Rob <span className="text-emerald-300/90">10 marked shops</span> across
-        the city — but every alarm brings patrol units, and they don&apos;t stop for anyone.
-      </p>
-
-      <div className="mt-9 flex w-full max-w-xs flex-col gap-3">
-        <button className="btn btn-primary" onMouseEnter={() => AudioEngine.uiHover()} onClick={launchGame}>
-          New Game
-        </button>
-        <button
-          className="btn" onMouseEnter={() => AudioEngine.uiHover()}
-          onClick={() => { AudioEngine.uiClick(); setSettingsFrom('menu'); setPhase('howto') }}
-        >
-          How to Play
-        </button>
-        <button
-          className="btn" onMouseEnter={() => AudioEngine.uiHover()}
-          onClick={() => { AudioEngine.uiClick(); setSettingsFrom('menu'); setPhase('settings') }}
-        >
-          Settings
-        </button>
-      </div>
-
-      {bestCash > 0 && (
-        <div className="mt-6 text-[11px] tracking-[0.3em] text-emerald-300/60">
-          BEST HAUL ${bestCash.toLocaleString()}
+    <div className="menu-root">
+      <div className="menu-col">
+        <div className="menu-rule" />
+        <div className="logo">
+          THE <span className="accent">1%</span>
         </div>
-      )}
+        <div className="logo-sub">Port Meridian</div>
+        <div className="tagline">Rise · Rob · Survive</div>
 
-      <div className="absolute bottom-4 flex flex-col items-center gap-1 px-4 text-center text-[10px] tracking-[0.2em] text-white/30">
-        <span>WASD MOVE · MOUSE LOOK · SHIFT SPRINT · E ROB · ON-SCREEN CONTROLS INCLUDED</span>
-        <span>3D ASSETS MODELED IN BLENDER · THREE.JS + REACT THREE FIBER — 100% FREE &amp; OPEN-SOURCE</span>
+        <nav className="menu-list">
+          {items.map((it, i) => (
+            <button
+              key={it.label}
+              className={`menu-item ${it.primary ? 'primary' : ''} ${i === idx ? 'focused' : ''}`}
+              onMouseEnter={() => { setIdx(i); AudioEngine.uiHover() }}
+              onClick={it.action}
+            >
+              <span className="idx">{String(i + 1).padStart(2, '0')}</span>
+              {it.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className="menu-foot">
+        <div className="version-chip">V3.1 · PORT MERIDIAN · SINGLE-PLAYER BROWSER SANDBOX</div>
+        <div className="menu-chips">
+          {bestCash > 0 && <span className="chip" style={{ color: 'var(--gold)' }}>BEST HAUL ${bestCash.toLocaleString()}</span>}
+          <span className="chip">WASD MOVE</span>
+          <span className="chip">MOUSE LOOK</span>
+          <span className="chip">SHIFT SPRINT</span>
+          <span className="chip">E INTERACT</span>
+          <span className="chip">F3 STATS</span>
+        </div>
       </div>
     </div>
   )
 }
 
+/* ------------------------------------------------------------------- story */
+
 function HowTo() {
   const setPhase = useStore((s) => s.setPhase)
   const settingsFrom = useStore((s) => s.settingsFrom)
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center px-6">
+    <div className="screen-wrap">
       <div className="panel max-h-[86vh] w-full max-w-2xl overflow-y-auto p-8">
-        <h2 className="text-xl font-bold tracking-[0.25em] text-white/90">HOW TO PLAY</h2>
-        <p className="mt-3 text-sm leading-relaxed text-white/60">
-          Walk up to any marked counter (green blips on the minimap), hold <span className="kbd">E</span> to empty the
-          register, and run. Every job raises your <span className="text-amber-300/90">wanted level</span> — patrol cars and
-          foot officers converge on your last known spot. Stay out of their sight and the heat cools down star by star.
+        <div className="hud-label">CHAPTER I — SMALL TIME</div>
+        <h2 className="h2 mt-2">
+          A CITY ON <span className="accent">ROLLED BLACKOUTS</span>
+        </h2>
+        <p className="hud-sub mt-4">
+          Port Meridian is bleeding power. Rolling blackouts have gutted the grid, private security
+          runs the dark blocks, and the harbour crowds smell like diesel and desperation. You are
+          <span className="text-white/90"> Alex “Rook” Rahman</span> — a wheelman back in town, flat
+          broke, owing money to the fixer <span className="text-white/90">Mara Velez</span>. One small
+          job to start: hit the registers, keep the heat manageable, and stay off Detective Saara
+          Malik&apos;s board.
         </p>
 
-        <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">CONTROLS</h3>
+        <h3 className="hud-label mt-7">THE LOOP</h3>
+        <p className="hud-sub mt-2">
+          Explore → find opportunity → commit the job → react to consequences → escape & hide → get
+          paid → upgrade → unlock harder jobs.
+        </p>
+
+        <h3 className="hud-label mt-7">CONTROLS</h3>
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm text-white/70 sm:grid-cols-2">
-          <div><span className="kbd">W A S D</span> move</div>
+          <div><span className="kbd">W A S D</span> move · drive</div>
           <div><span className="kbd">MOUSE</span> look</div>
-          <div><span className="kbd">SHIFT</span> sprint — cops are fast, be faster</div>
-          <div><span className="kbd">E</span> hold to rob a counter</div>
+          <div><span className="kbd">SHIFT</span> sprint — stamina burns fast</div>
+          <div><span className="kbd">E</span> interact · rob · enter vehicle</div>
           <div><span className="kbd">ESC</span> pause</div>
-          <div><span className="kbd">TOUCH</span> on-screen d-pad + ROB button</div>
+          <div><span className="kbd">F3</span> performance overlay</div>
         </div>
 
-        <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">THE HEAT</h3>
-        <p className="mt-3 text-sm leading-relaxed text-white/60">
-          ★ — one unit tails you. ★★★ — cruisers cut you off, officers sprint on foot. Get cornered while slow and it&apos;s
-          <span className="text-red-300/90"> BUSTED</span>: they take a fine and drop you back at the plaza. Break line of
-          sight for ~14 seconds per star to lose them. The bank pays the most — and screams the loudest.
+        <h3 className="hud-label mt-7">THE HEAT</h3>
+        <p className="hud-sub mt-2">
+          ★ — a unit tails you. ★★★ — cruisers cut you off, officers sprint on foot. Get cornered
+          while slow and it&apos;s <span style={{ color: 'var(--red)' }}>BUSTED</span>: they take a fine
+          and drop you at the plaza. Break line of sight for ~14 seconds per star to cool the heat.
+          The bank pays the most — and screams the loudest.
         </p>
 
-        <button className="btn mt-8" onMouseEnter={() => AudioEngine.uiHover()} onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}>
+        <button
+          className="btn mt-8 max-w-[200px]"
+          onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}
+        >
           Back
         </button>
       </div>
     </div>
   )
 }
+
+/* ---------------------------------------------------------------- settings */
 
 function SettingsPanel() {
   const settings = useStore((s) => s.settings)
@@ -116,18 +180,21 @@ function SettingsPanel() {
   const settingsFrom = useStore((s) => s.settingsFrom)
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center px-6">
-      <div className="panel w-full max-w-md p-8">
-        <h2 className="text-xl font-bold tracking-[0.25em] text-white/90">SETTINGS</h2>
+    <div className="screen-wrap">
+      <div className="panel w-full max-w-md p-8 max-h-[88vh] overflow-y-auto">
+        <h2 className="h2">
+          SETT<span className="accent">INGS</span>
+        </h2>
 
         <div className="mt-6">
           <div className="hud-label">TIME OF DAY</div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="btn-row mt-2">
             {TOD.map((label, i) => (
               <button
                 key={label}
-                className={`btn ${settings.timeOfDay === i ? 'btn-primary' : ''}`}
-                onClick={() => patchSettings({ timeOfDay: i as 0 | 1 | 2 })}
+                className={`btn ${settings.timeOfDay === i ? 'primary' : ''}`}
+                onMouseEnter={() => AudioEngine.uiHover()}
+                onClick={() => { AudioEngine.uiClick(); patchSettings({ timeOfDay: i as 0 | 1 | 2 }) }}
               >
                 {label}
               </button>
@@ -164,12 +231,13 @@ function SettingsPanel() {
 
         <div className="mt-5">
           <div className="hud-label">QUALITY</div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="btn-row mt-2">
             {(['LOW', 'MEDIUM', 'HIGH'] as const).map((q, i) => (
               <button
                 key={q}
-                className={`btn ${settings.quality === i ? 'btn-primary' : ''}`}
-                onClick={() => patchSettings({ quality: i as 0 | 1 | 2 })}
+                className={`btn ${settings.quality === i ? 'primary' : ''}`}
+                onMouseEnter={() => AudioEngine.uiHover()}
+                onClick={() => { AudioEngine.uiClick(); patchSettings({ quality: i as 0 | 1 | 2 }) }}
               >
                 {q}
               </button>
@@ -177,7 +245,31 @@ function SettingsPanel() {
           </div>
         </div>
 
-        <button className="btn mt-8" onMouseEnter={() => AudioEngine.uiHover()} onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}>
+        <div className="mt-5">
+          <div className="hud-label">ACCESSIBILITY</div>
+          <div className="mt-2 flex flex-col gap-2">
+            <button
+              className={`btn ${settings.minimapRotate ? 'primary' : ''}`}
+              onMouseEnter={() => AudioEngine.uiHover()}
+              onClick={() => { AudioEngine.uiClick(); patchSettings({ minimapRotate: !settings.minimapRotate }) }}
+            >
+              Minimap rotation: {settings.minimapRotate ? 'ON' : 'OFF'}
+            </button>
+            <button
+              className={`btn ${settings.reducedFlashing ? 'primary' : ''}`}
+              onMouseEnter={() => AudioEngine.uiHover()}
+              onClick={() => { AudioEngine.uiClick(); patchSettings({ reducedFlashing: !settings.reducedFlashing }) }}
+            >
+              Reduced flashing: {settings.reducedFlashing ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+
+        <button
+          className="btn mt-8"
+          onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}
+        >
           Back
         </button>
       </div>
@@ -185,5 +277,37 @@ function SettingsPanel() {
   )
 }
 
-export { MainMenu, HowTo, SettingsPanel }
+/* ----------------------------------------------------------------- credits */
+
+function Credits() {
+  const setPhase = useStore((s) => s.setPhase)
+  const settingsFrom = useStore((s) => s.settingsFrom)
+  return (
+    <div className="screen-wrap">
+      <div className="panel w-full max-w-lg p-8">
+        <h2 className="h2">
+          CRE<span className="accent">DITS</span>
+        </h2>
+        <div className="hud-sub mt-4 flex flex-col gap-2">
+          <div>3D city, vehicles & props — modeled in Blender for this project (original).</div>
+          <div>Character — three.js examples “Vanguard” (recolored in-engine); rig &amp; clips via Mixamo.</div>
+          <div>Audio — 100% synthesized in-browser with Tone.js (no samples, no licensing risk).</div>
+          <div>Fonts — Barlow Condensed &amp; Inter (Google Fonts, SIL OFL licence).</div>
+          <div>Engine — three.js + React Three Fiber + Zustand + Tailwind, built with Vite.</div>
+          <div>Full licence records: ASSET_CREDITS.md in the repository.</div>
+        </div>
+        <button
+          className="btn mt-8"
+          onMouseEnter={() => AudioEngine.uiHover()}
+          onClick={() => { AudioEngine.uiBack(); setPhase(settingsFrom) }}
+        >
+          Back
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export { MainMenu, HowTo, SettingsPanel, Credits }
 void TOD
+void loadBest

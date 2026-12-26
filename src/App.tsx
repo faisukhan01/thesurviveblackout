@@ -1,24 +1,23 @@
 import { useEffect } from 'react'
 import Game from './scene/Game'
 import Hud from './ui/Hud'
-import { MainMenu, HowTo, SettingsPanel } from './ui/Menu'
+import { MainMenu, HowTo, SettingsPanel, Credits } from './ui/Menu'
 import { PauseMenu, BustedScreen } from './ui/Overlays'
 import { useStore } from './state/store'
 import { AudioEngine } from './systems/audio'
-import { RT } from './state/runtime'
 
 export default function App() {
   const phase = useStore((s) => s.phase)
   const volume = useStore((s) => s.settings.volume)
+  const settingsFrom = useStore((s) => s.settingsFrom)
 
   useEffect(() => {
     AudioEngine.setVolume(volume)
   }, [volume])
 
   // menu music follows the phase; starts on the first user gesture
-  const settingsFrom = useStore((s) => s.settingsFrom)
   useEffect(() => {
-    const inMenu = phase === 'menu' || phase === 'howto' || (phase === 'settings' && settingsFrom === 'menu')
+    const inMenu = phase === 'menu' || phase === 'howto' || phase === 'credits' || (phase === 'settings' && settingsFrom === 'menu')
     AudioEngine.setMenuMusic(inMenu)
   }, [phase, settingsFrom])
 
@@ -27,8 +26,7 @@ export default function App() {
       void AudioEngine.init().then(() => {
         AudioEngine.setVolume(useStore.getState().settings.volume)
         const p = useStore.getState().phase
-        AudioEngine.setMenuMusic(p === 'menu' || p === 'howto' || p === 'settings')
-        void RT
+        AudioEngine.setMenuMusic(p === 'menu' || p === 'howto' || p === 'credits' || p === 'settings')
       })
       window.removeEventListener('pointerdown', gesture)
       window.removeEventListener('keydown', gesture)
@@ -47,6 +45,7 @@ export default function App() {
       {phase === 'playing' && <Hud />}
       {phase === 'menu' && <MainMenu />}
       {phase === 'howto' && <HowTo />}
+      {phase === 'credits' && <Credits />}
       {phase === 'settings' && <SettingsPanel />}
       {phase === 'paused' && <PauseMenu />}
       {phase === 'busted' && <BustedScreen />}

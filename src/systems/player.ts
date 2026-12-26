@@ -29,7 +29,10 @@ export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
   const iR =
     ((Input.isDown('KeyD') || Input.isDown('ArrowRight')) ? 1 : 0) -
     ((Input.isDown('KeyA') || Input.isDown('ArrowLeft')) ? 1 : 0)
-  RT.sprint = (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight') || Input.touchSprint) && iF >= 0
+  RT.sprint =
+    (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight') || Input.touchSprint) &&
+    iF > 0 &&
+    RT.stamina > 1
 
   const fx = -Math.sin(RT.camYaw)
   const fz = -Math.cos(RT.camYaw)
@@ -44,6 +47,8 @@ export function updatePlayer(dt: number, _camera: THREE.PerspectiveCamera) {
     wz /= wl
   }
 
+  if (RT.sprint && wl > 0) RT.stamina = Math.max(0, RT.stamina - dt * 15)
+  else RT.stamina = Math.min(100, RT.stamina + dt * 10)
   const spd = RT.sprint ? 6.4 : 3.6
   const k = Math.min(1, dt * 9)
   RT.vx += (wx * spd - RT.vx) * k

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type Phase = 'menu' | 'howto' | 'settings' | 'playing' | 'paused' | 'busted'
+export type Phase = 'menu' | 'howto' | 'settings' | 'credits' | 'playing' | 'paused' | 'busted'
 /** 0 = DAY, 1 = NIGHT, 2 = AUTO CYCLE */
 export type TimeOfDay = 0 | 1 | 2
 
@@ -9,6 +9,8 @@ export interface Settings {
   volume: number
   quality: 0 | 1 | 2 // low / medium / high
   timeOfDay: TimeOfDay
+  minimapRotate: boolean
+  reducedFlashing: boolean
 }
 
 export interface HudState {
@@ -19,6 +21,10 @@ export interface HudState {
   zone: string
   prompt: string
   robProgress: number // -1 inactive
+  health: number
+  armor: number
+  stamina: number
+  objective: string
 }
 
 export interface SubtitleUI { id: number; text: string }
@@ -49,6 +55,8 @@ export const defaultSettings: Settings = {
   volume: 0.8,
   quality: 2,
   timeOfDay: 1,
+  minimapRotate: false,
+  reducedFlashing: false,
 }
 
 function loadSettings(): Settings {
@@ -84,9 +92,13 @@ export const useStore = create<Store>()((set) => ({
     wanted: 0,
     cops: 0,
     clock: '02:14 AM',
-    zone: 'CENTRAL PLAZA',
+    zone: 'CIVIC PLAZA',
     prompt: '',
     robProgress: -1,
+    health: 100,
+    armor: 0,
+    stamina: 100,
+    objective: '',
   },
   subs: [],
   bustFine: 0,
