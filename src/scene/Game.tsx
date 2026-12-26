@@ -163,8 +163,8 @@ function GameLoop() {
         RT.nightBlend += (0.52 - RT.nightBlend) * Math.min(1, dt * 0.9)
         const t = (performance.now() / 1000) * 0.042
         const r = 52
-        camera.position.set(Math.cos(t) * r, 11 + Math.sin(t * 0.6) * 2.4, Math.sin(t) * r)
-        camera.lookAt(Math.cos(t + 1.9) * 18, 9, Math.sin(t + 1.9) * 18)
+        camera.position.set(Math.cos(t) * r, 13.5 + Math.sin(t * 0.6) * 2.6, Math.sin(t) * r)
+        camera.lookAt(Math.cos(t + 1.9) * 18, 6.5, Math.sin(t + 1.9) * 18)
         setCssVar('--threat', '0')
       }
     }
