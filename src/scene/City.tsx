@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { CITY, type PropDef, type ShopDef } from '../systems/worldgen'
 import { registerScene, NightMatSync, SIGNS } from './nightmats'
+import { RT } from '../state/runtime'
+import { useFrame } from '@react-three/fiber'
 
 /* ================= canvas textures ================= */
 
@@ -236,6 +238,95 @@ function Stall({ s }: { s: ShopDef }) {
 
 /* ================= ground / roads ================= */
 
+/** Warm sodium light pools pooling under each street lamp at night. */
+function LampPools() {
+  const ref = useRef<THREE.InstancedMesh>(null!)
+  const count = CITY.lamps.length
+  const geo = useMemo(() => {
+    const g = new THREE.CircleGeometry(3.4, 22)
+    g.rotateX(-Math.PI / 2)
+    return g
+  }, [])
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#e0904e',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  )
+  const offsets = useMemo(
+    () => CITY.lamps.map((_, i) => [(i % 4) * 0.42 - 0.63, ((i + 2) % 3) * 0.4 - 0.4] as const),
+    [],
+  )
+  useFrame(() => {
+    mat.opacity = 0.19 * RT.nightBlend
+  })
+  useEffect(() => {
+    const m = new THREE.Matrix4()
+    CITY.lamps.forEach((l, i) => {
+      m.makeTranslation(l.x + offsets[i][0], 0.09, l.z + offsets[i][1])
+      ref.current.setMatrixAt(i, m)
+    })
+    ref.current.instanceMatrix.needsUpdate = true
+  }, [offsets])
+  return <instancedMesh ref={ref} args={[geo, mat, count]} frustumCulled={false} />
+}
+
+/** Distant city skyline impostors — silhouetted towers with lit windows. */
+function SkylineRing() {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 1024
+    c.height = 256
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#0b1020'
+    ctx.fillRect(0, 0, 1024, 256)
+    let x = 0
+    while (x < 1024) {
+      const w = 40 + Math.random() * 70
+      const h = 70 + Math.random() * 150
+      ctx.fillStyle = '#101626'
+      ctx.fillRect(x, 256 - h, w, h)
+      // lit windows
+      for (let wy = 256 - h + 8; wy < 246; wy += 10) {
+        for (let wx = x + 6; wx < x + w - 6; wx += 9) {
+          if (Math.random() < 0.28) {
+            const warm = Math.random() < 0.75
+            ctx.fillStyle = warm ? 'rgba(255,190,110,0.9)' : 'rgba(150,200,255,0.8)'
+            ctx.fillRect(wx, wy, 4, 5)
+          }
+        }
+      }
+      x += w + 4 + Math.random() * 16
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  const items = useMemo(
+    () => Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2
+      return { x: Math.sin(a) * 172, z: Math.cos(a) * 172, rotY: a + Math.PI }
+    }),
+    [],
+  )
+  return (
+    <group>
+      {items.map((it, i) => (
+        <mesh key={i} position={[it.x, 17, it.z]} rotation-y={it.rotY} renderOrder={-6}>
+          <planeGeometry args={[110, 40]} />
+          <meshBasicMaterial map={tex} transparent opacity={0.92} fog={false} depthWrite={false} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function Ground() {
   const asphalt = useMemo(makeAsphalt, [])
   const pavement = useMemo(makePavement, [])
@@ -337,7 +428,7 @@ function Ground() {
       {CITY.roadCoords.map((r) => (
         <mesh key={`rv${r}`} position={[r, 0.01, 0]} rotation-x={-Math.PI / 2} receiveShadow>
           <planeGeometry args={[CITY.roadHalf * 2, CITY.bound * 2]} />
-          <meshStandardMaterial map={asphalt} roughness={0.95} />
+          <meshStandardMaterial map={asphalt} roughness={0.55} metalness={0.22} />
         </mesh>
       ))}
       {CITY.roadCoords.map((r) => (
@@ -402,6 +493,8 @@ function Ground() {
           <meshStandardMaterial color="#181b20" roughness={1} />
         </mesh>
       ))}
+      <LampPools />
+      <SkylineRing />
       {/* perimeter walls */}
       {[[0, CITY.bound, 0], [0, -CITY.bound, 0], [CITY.bound, 0, 1], [-CITY.bound, 0, 1]].map(([x, z, rot], i) => (
         <mesh key={i} position={[x, 1.3, z]} rotation-y={rot ? Math.PI / 2 : 0} castShadow>
@@ -435,6 +528,10 @@ export default function City() {
       <InstancedModel url="/models/props/mailbox.glb" items={CITY.mailboxes} />
       <InstancedModel url="/models/props/upole.glb" items={CITY.upoles} />
       <InstancedModel url="/models/props/barrier.glb" items={CITY.barriers} />
+      <InstancedModel url="/models/props/palm.glb" items={CITY.palms} />
+      <InstancedModel url="/models/props/neon0.glb" items={CITY.neons0} />
+      <InstancedModel url="/models/props/neon1.glb" items={CITY.neons1} />
+      <InstancedModel url="/models/props/neon2.glb" items={CITY.neons2} />
       {CITY.shops.map((s) => (
         <Stall key={s.id} s={s} />
       ))}

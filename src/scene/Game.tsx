@@ -14,6 +14,7 @@ import { updateVehicle } from '../systems/vehicle'
 import { updateMission } from '../systems/mission'
 import { zoneName, CITY } from '../systems/worldgen'
 import { AudioEngine } from '../systems/audio'
+import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import City from './City'
 import PlayerRig, { lockControls, unlockControls } from './PlayerRig'
 import Character from './Character'
@@ -28,11 +29,13 @@ function setCssVar(name: string, value: string) {
 }
 
 const DAY_BG = new THREE.Color('#7fb0e0')
+const EVE_BG = new THREE.Color('#c98a58')
 const NIGHT_BG = new THREE.Color('#0a0f1c')
 const DAY_SKY_H = new THREE.Color('#9dc4ee')
 const NIGHT_SKY_H = new THREE.Color('#2a3450')
 const DAY_GND_H = new THREE.Color('#6d7268')
 const NIGHT_GND_H = new THREE.Color('#0a0c12')
+const SUNSET_C = new THREE.Color('#ff9a55')
 const bgc = new THREE.Color()
 const hc = new THREE.Color()
 const gc = new THREE.Color()
@@ -59,7 +62,10 @@ function LightRig() {
     const h = hemi.current
     if (s) {
       s.intensity = 2.7 * (1 - b)
-      s.position.set(RT.px + 45, 62, RT.pz + 28)
+      // low warm sun through the evening band
+      const dusk = Math.max(0, 1 - Math.abs(b - 0.45) / 0.35)
+      s.color.set('#fff2d8').lerp(SUNSET_C, dusk * 0.85)
+      s.position.set(RT.px + 45, 62 - dusk * 34, RT.pz + 28)
       sunTarget.position.set(RT.px, 0, RT.pz)
     }
     if (m) {
@@ -72,7 +78,10 @@ function LightRig() {
       h.color.copy(hc.copy(DAY_SKY_H).lerp(NIGHT_SKY_H, b))
       h.groundColor.copy(gc.copy(DAY_GND_H).lerp(NIGHT_GND_H, b))
     }
-    bgc.copy(DAY_BG).lerp(NIGHT_BG, b)
+    const tE = Math.min(1, b / 0.52)
+    const tN = Math.max(0, (b - 0.52) / 0.48)
+    bgc.copy(DAY_BG).lerp(EVE_BG, tE)
+    bgc.lerp(NIGHT_BG, tN)
     if (scene.background instanceof THREE.Color) scene.background.copy(bgc)
     const fog = scene.fog as THREE.FogExp2 | null
     if (fog) {
@@ -108,6 +117,23 @@ function LightRig() {
   )
 }
 
+/** Quality-aware bloom: makes lit windows, neon, lamps and tail lights glow. */
+function CineFX() {
+  const quality = useStore((s) => s.settings.quality)
+  const reduced = useStore((s) => s.settings.reducedFlashing)
+  if (quality === 0) return null
+  return (
+    <EffectComposer>
+      <Bloom
+        mipmapBlur
+        intensity={reduced ? 0.38 : quality === 2 ? 0.85 : 0.6}
+        luminanceThreshold={0.52}
+        luminanceSmoothing={0.28}
+      />
+    </EffectComposer>
+  )
+}
+
 function GameLoop() {
   const camera = useThree((s) => s.camera)
   const syncT = useRef(0)
@@ -132,12 +158,13 @@ function GameLoop() {
     } else {
       Input.clear()
       if (document.pointerLockElement) unlockControls()
-      if (phase === 'menu' || phase === 'howto' || phase === 'settings') {
-        // slow crane orbit above the whole city
-        const t = (performance.now() / 1000) * 0.03
-        const r = 74
-        camera.position.set(Math.cos(t) * r, 34 + Math.sin(t * 0.7) * 4, Math.sin(t) * r)
-        camera.lookAt(0, 6, 0)
+      if (phase === 'menu' || phase === 'howto' || phase === 'settings' || phase === 'credits') {
+        // golden-hour crane orbit drifting between the towers (board look)
+        RT.nightBlend += (0.52 - RT.nightBlend) * Math.min(1, dt * 0.9)
+        const t = (performance.now() / 1000) * 0.042
+        const r = 52
+        camera.position.set(Math.cos(t) * r, 11 + Math.sin(t * 0.6) * 2.4, Math.sin(t) * r)
+        camera.lookAt(Math.cos(t + 1.9) * 18, 9, Math.sin(t + 1.9) * 18)
         setCssVar('--threat', '0')
       }
     }
@@ -237,6 +264,7 @@ export default function Game() {
         <fogExp2 attach="fog" args={['#0a0f1c', 0.012]} />
         <LightRig />
         <Sky />
+        <CineFX />
         <City />
         <TrafficCars />
         <ParkedCars />

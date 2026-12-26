@@ -22,19 +22,38 @@ export function updateDayNight(dt: number) {
   } else if (tod === 1) {
     target = 1
     RT.clock = '02:14 AM · NIGHT'
+  } else if (tod === 3) {
+    // golden-hour evening — the reference-board look
+    target = 0.52
+    RT.clock = '06:30 PM · EVENING'
   } else {
     RT.dayT = (RT.dayT + dt / CYCLE) % 1
-    // 0..0.55 day, 0.55..1 night with smooth ramps
+    // day -> sunset -> evening hold -> night -> dawn (cinematic ramp)
     const t = RT.dayT
-    if (t < 0.55) {
-      target = t < 0.52 ? 0 : (t - 0.52) / 0.03
-      const min = 420 + (t / 0.55) * 540 // 7:00 -> 16:00
+    if (t < 0.38) {
+      target = 0
+      const min = 420 + (t / 0.38) * 390 // 7:00 -> 13:30
       RT.clock = fmtClock(min, false)
-    } else {
-      const nt = (t - 0.55) / 0.45
-      target = nt < 0.94 ? 1 : 1 - (nt - 0.94) / 0.06
-      const min = 960 + nt * 540 // 16:00 -> 01:00
+    } else if (t < 0.5) {
+      target = ((t - 0.38) / 0.12) * 0.52
+      const min = 780 + ((t - 0.38) / 0.12) * 255 // 13:30 -> 17:45
+      RT.clock = fmtClock(min, false)
+    } else if (t < 0.62) {
+      target = 0.52
+      const min = 1035 + ((t - 0.5) / 0.12) * 75 // 17:45 -> 19:00
+      RT.clock = fmtClock(min, false)
+    } else if (t < 0.72) {
+      target = 0.52 + ((t - 0.62) / 0.1) * 0.48
+      const min = 1110 + ((t - 0.62) / 0.1) * 60 // 19:00 -> 20:00
+      RT.clock = fmtClock(min, false)
+    } else if (t < 0.93) {
+      target = 1
+      const min = 1200 + ((t - 0.72) / 0.21) * 510 // 20:00 -> 04:30
       RT.clock = fmtClock(min % CLOCK_STRINGS, true)
+    } else {
+      target = 1 - (t - 0.93) / 0.07
+      const min = (1650 + ((t - 0.93) / 0.07) * 90) % CLOCK_STRINGS // 04:30 -> 06:00
+      RT.clock = fmtClock(min, false)
     }
   }
   RT.nightBlend += (target - RT.nightBlend) * Math.min(1, dt * 1.4)

@@ -47,6 +47,7 @@ function makeGlowTexture(core: string, edge: string): THREE.Texture {
 
 const NIGHT = { top: '#05070f', mid: '#0d1630', horizon: '#1c2540', glow: '#33241a' }
 const DAY = { top: '#2f6ec9', mid: '#6ba6e6', horizon: '#a8c8ea', glow: '#e8d9b8' }
+const EVE = { top: '#31418f', mid: '#9a6bb0', horizon: '#ff9e63', glow: '#ffc27d' }
 
 /** Sky dome + stars + sun & moon, blended by RT.nightBlend (0 = day, 1 = night). */
 export default function Sky() {
@@ -107,18 +108,31 @@ export default function Sky() {
   const nMid = useMemo(() => new THREE.Color(NIGHT.mid), [])
   const nHor = useMemo(() => new THREE.Color(NIGHT.horizon), [])
   const nGlow = useMemo(() => new THREE.Color(NIGHT.glow), [])
+  const eTop = useMemo(() => new THREE.Color(EVE.top), [])
+  const eMid = useMemo(() => new THREE.Color(EVE.mid), [])
+  const eHor = useMemo(() => new THREE.Color(EVE.horizon), [])
+  const eGlow = useMemo(() => new THREE.Color(EVE.glow), [])
+  const t1 = useMemo(() => new THREE.Color(), [])
 
   useFrame(({ camera }) => {
     const b = RT.nightBlend
-    cTop.set(DAY.top).lerp(nTop, b)
-    cMid.set(DAY.mid).lerp(nMid, b)
-    cHor.set(DAY.horizon).lerp(nHor, b)
-    cGlow.set(DAY.glow).lerp(nGlow, b)
+    // two-stage: day -> evening (b 0..0.52) -> night (b 0.52..1)
+    const tE = Math.min(1, b / 0.52)
+    const tN = Math.max(0, (b - 0.52) / 0.48)
+    cTop.set(DAY.top).lerp(eTop, tE)
+    cMid.set(DAY.mid).lerp(eMid, tE)
+    cHor.set(DAY.horizon).lerp(eHor, tE)
+    cGlow.set(DAY.glow).lerp(eGlow, tE)
+    cTop.lerp(nTop, tN)
+    cMid.lerp(nMid, tN)
+    cHor.lerp(nHor, tN)
+    cGlow.lerp(nGlow, tN)
+    t1.set(DAY.glow)
     ;(skyMat.uniforms.uTop.value as THREE.Color).copy(cTop)
     ;(skyMat.uniforms.uMid.value as THREE.Color).copy(cMid)
     ;(skyMat.uniforms.uHorizon.value as THREE.Color).copy(cHor)
     ;(skyMat.uniforms.uGlow.value as THREE.Color).copy(cGlow)
-    stars.material.opacity = 0.85 * b
+    stars.material.opacity = 0.85 * Math.max(0, (b - 0.4) / 0.6)
     if (group.current) group.current.position.set(camera.position.x, 0, camera.position.z)
   })
 

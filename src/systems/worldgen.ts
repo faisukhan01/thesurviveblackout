@@ -67,6 +67,10 @@ export interface City {
   mailboxes: PropDef[]
   upoles: PropDef[]
   barriers: PropDef[]
+  palms: PropDef[]
+  neons0: PropDef[]
+  neons1: PropDef[]
+  neons2: PropDef[]
   plaza: { fountain: V2 }
   parkCenter: V2
   spawn: V2
@@ -106,6 +110,10 @@ function generate(): City {
   const mailboxes: PropDef[] = []
   const upoles: PropDef[] = []
   const barriers: PropDef[] = []
+  const palms: PropDef[] = []
+  const neons0: PropDef[] = []
+  const neons1: PropDef[] = []
+  const neons2: PropDef[] = []
   const colliders: AABB[] = []
   const blockCenters: V2[] = [-44, 0, 44].flatMap((x) => [-44, 0, 44].map((z) => ({ x, z })))
 
@@ -265,6 +273,30 @@ function generate(): City {
   barriers.push({ x: 0, z: -14, rotY: 0 }, { x: -14, z: 0, rotY: Math.PI / 2 }, { x: 28, z: 0, rotY: Math.PI / 2 })
   colliders.push({ x: 0, z: -14, hw: 1.05, hd: 0.3, h: 0.7 }, { x: -14, z: 0, hw: 0.3, hd: 1.05, h: 0.7 }, { x: 28, z: 0, hw: 0.3, hd: 1.05, h: 0.7 })
 
+  // palms — coastal identity: main boulevards, plaza corners, park edge
+  for (let v = -56; v <= 56; v += 14) {
+    if (Math.abs(v) < 7) continue
+    palms.push({ x: 4.7, z: v + 7, rotY: 0 }, { x: -4.7, z: v, rotY: Math.PI }, { x: v + 7, z: 4.7, rotY: Math.PI / 2 }, { x: v, z: -4.7, rotY: -Math.PI / 2 })
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4
+    palms.push({ x: Math.sin(a) * 7.5, z: Math.cos(a) * 7.5, rotY: a })
+  }
+  palms.push({ x: -30, z: -30, rotY: 1 }, { x: -38, z: -30, rotY: 2.2 }, { x: 30, z: 30, rotY: 3 })
+  for (const p of palms) {
+    if (Math.hypot(p.x, p.z) > 9) colliders.push({ x: p.x, z: p.z, hw: 0.22, hd: 0.22, h: 6 })
+  }
+
+  // neon blade signs standing on each stall's back wall (glows over the shop)
+  const NEON_VARIANTS = [neons0, neons1, neons2]
+  shops.forEach((sh, i) => {
+    const list = NEON_VARIANTS[i % 3]
+    if (sh.facing === 0) list.push({ x: sh.x, z: sh.z - 1.5, rotY: Math.PI / 2 })
+    else if (sh.facing === 2) list.push({ x: sh.x, z: sh.z + 1.5, rotY: Math.PI / 2 })
+    else if (sh.facing === 1) list.push({ x: sh.x - 1.5, z: sh.z, rotY: 0 })
+    else list.push({ x: sh.x + 1.5, z: sh.z, rotY: 0 })
+  })
+
   // world bounds (concrete walls)
   colliders.push(
     { x: 0, z: bound, hw: bound + 2, hd: 0.6, h: 2.6 },
@@ -293,6 +325,10 @@ function generate(): City {
     mailboxes,
     upoles,
     barriers,
+    palms,
+    neons0,
+    neons1,
+    neons2,
     safehouse: { x: 16, z: 16 },
     plaza: { fountain: { x: 0, z: 0 } },
     parkCenter: { x: -44, z: -44 },

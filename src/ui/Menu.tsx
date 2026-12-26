@@ -17,7 +17,7 @@ export function launchGame() {
   lockControls()
 }
 
-const TOD = ['DAY', 'NIGHT', 'AUTO'] as const
+const TOD: [string, 0 | 1 | 2 | 3][] = [['DAY', 0], ['EVE', 3], ['NIGHT', 1], ['AUTO', 2]]
 
 /* ---------------------------------------------------------------- main menu */
 
@@ -188,19 +188,19 @@ function SettingsPanel() {
 
         <div className="mt-6">
           <div className="hud-label">TIME OF DAY</div>
-          <div className="btn-row mt-2">
-            {TOD.map((label, i) => (
+          <div className="grid grid-cols-4 gap-2 mt-2">
+            {TOD.map(([label, v]) => (
               <button
                 key={label}
-                className={`btn ${settings.timeOfDay === i ? 'primary' : ''}`}
+                className={`btn ${settings.timeOfDay === v ? 'primary' : ''}`}
                 onMouseEnter={() => AudioEngine.uiHover()}
-                onClick={() => { AudioEngine.uiClick(); patchSettings({ timeOfDay: i as 0 | 1 | 2 }) }}
+                onClick={() => { AudioEngine.uiClick(); patchSettings({ timeOfDay: v }) }}
               >
                 {label}
               </button>
             ))}
           </div>
-          <div className="hud-sub mt-2">AUTO cycles a full day into night every 5 minutes.</div>
+          <div className="hud-sub mt-2">AUTO cycles day → sunset → night → dawn every 5 minutes.</div>
         </div>
 
         <div className="mt-5">

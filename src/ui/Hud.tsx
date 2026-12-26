@@ -245,13 +245,13 @@ export default function Hud() {
         <div className="clockchip">
           <span className="clock-text">{hud.clock}</span>
           <span className="clock-sep" />
-          {([0, 1, 2] as const).map((t) => (
+          {([[0, 'DAY'], [3, 'EVE'], [1, 'NIGHT'], [2, 'AUTO']] as const).map(([t, label]) => (
             <button
-              key={t}
+              key={label}
               className={`segbtn ${settings.timeOfDay === t ? 'active' : ''}`}
-              onClick={() => patchSettings({ timeOfDay: t })}
+              onClick={() => patchSettings({ timeOfDay: t as 0 | 1 | 2 | 3 })}
             >
-              {t === 0 ? 'DAY' : t === 1 ? 'NIGHT' : 'AUTO'}
+              {label}
             </button>
           ))}
         </div>

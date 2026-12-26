@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 export type Phase = 'menu' | 'howto' | 'settings' | 'credits' | 'playing' | 'paused' | 'busted' | 'results'
 /** 0 = DAY, 1 = NIGHT, 2 = AUTO CYCLE */
-export type TimeOfDay = 0 | 1 | 2
+export type TimeOfDay = 0 | 1 | 2 | 3 // 0 day · 1 night · 2 auto · 3 evening
 
 export interface Settings {
   sensitivity: number
