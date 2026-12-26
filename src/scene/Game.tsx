@@ -1,35 +1,108 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { RT } from '../state/runtime'
 import { useStore, applySettingsFlags } from '../state/store'
 import { attachInput, Input } from '../systems/input'
 import { updatePlayer } from '../systems/player'
-import { updateInteract } from '../systems/interact'
-import { updateNight } from '../systems/night'
+import { updateRobbery } from '../systems/robbery'
+import { updateDayNight } from '../systems/daynight'
+import { updateTraffic, updateCopCars } from '../systems/traffic'
+import { updatePeds } from '../systems/peds'
+import { updatePolice } from '../systems/police'
+import { zoneName, CITY } from '../systems/worldgen'
 import City from './City'
-import PlayerRig, { unlockControls } from './PlayerRig'
-import Watchers from './Watchers'
-import Pickups from './Pickups'
-import Weather from './Weather'
+import PlayerRig, { lockControls, unlockControls } from './PlayerRig'
+import Character from './Character'
+import Sky from './Sky'
+import { TrafficCars, ParkedCars, PoliceCars } from './Vehicles'
+import { Peds, FootCops } from './Peds'
 import Effects from './Effects'
+import { NightMatSync } from './nightmats'
 
 function setCssVar(name: string, value: string) {
   document.documentElement.style.setProperty(name, value)
 }
 
-function AtmosphereSync() {
-  const scene = useThree((s) => s.scene)
+const DAY_BG = new THREE.Color('#a9c4e8')
+const NIGHT_BG = new THREE.Color('#0a0f1c')
+const DAY_SKY_H = new THREE.Color('#bcd8ff')
+const NIGHT_SKY_H = new THREE.Color('#2a3450')
+const DAY_GND_H = new THREE.Color('#8a8d84')
+const NIGHT_GND_H = new THREE.Color('#0a0c12')
+const bgc = new THREE.Color()
+const hc = new THREE.Color()
+const gc = new THREE.Color()
+
+/** Sun / moon / hemisphere / fog follow the day-night blend. */
+function LightRig() {
+  const sun = useRef<THREE.DirectionalLight>(null!)
+  const moon = useRef<THREE.DirectionalLight>(null!)
   const hemi = useRef<THREE.HemisphereLight>(null!)
+  const sunTarget = useMemo(() => new THREE.Object3D(), [])
+  const moonTarget = useMemo(() => new THREE.Object3D(), [])
+  const lampLights = useMemo(() => Array.from({ length: 4 }, () => new THREE.PointLight('#ffb46b', 0, 24, 1.8)), [])
+  const scene = useThree((s) => s.scene)
+
+  useEffect(() => {
+    if (sun.current) sun.current.target = sunTarget
+    if (moon.current) moon.current.target = moonTarget
+  }, [sunTarget, moonTarget])
+
   useFrame(() => {
+    const b = RT.nightBlend
+    const s = sun.current
+    const m = moon.current
+    const h = hemi.current
+    if (s) {
+      s.intensity = 3.2 * (1 - b)
+      s.position.set(RT.px + 45, 62, RT.pz + 28)
+      sunTarget.position.set(RT.px, 0, RT.pz)
+    }
+    if (m) {
+      m.intensity = 1.1 * b
+      m.position.set(RT.px - 40, 70, RT.pz - 35)
+      moonTarget.position.set(RT.px, 0, RT.pz)
+    }
+    if (h) {
+      h.intensity = 1.15 - 0.6 * b
+      h.color.copy(hc.copy(DAY_SKY_H).lerp(NIGHT_SKY_H, b))
+      h.groundColor.copy(gc.copy(DAY_GND_H).lerp(NIGHT_GND_H, b))
+    }
+    bgc.copy(DAY_BG).lerp(NIGHT_BG, b)
+    if (scene.background instanceof THREE.Color) scene.background.copy(bgc)
     const fog = scene.fog as THREE.FogExp2 | null
     if (fog) {
-      const target = RT.night === 3 ? 0.042 : 0.03
-      if (Math.abs(fog.density - target) > 0.0005) fog.density += (target - fog.density) * 0.02
+      fog.color.copy(bgc)
+      fog.density = 0.004 + 0.005 * b
     }
-    if (hemi.current) hemi.current.intensity = 0.3 + RT.windowFlash * 1.6 + RT.lightning * 0.5
+    // wanted heat -> red edge vignette
+    setCssVar('--threat', RT.wanted > 0 ? String(0.35 + 0.13 * RT.wanted) : '0')
+
+    // warm pools of light from the 4 nearest street lamps at night
+    const near = [...CITY.lamps]
+      .sort((a, c) => (a.x - RT.px) ** 2 + (a.z - RT.pz) ** 2 - ((c.x - RT.px) ** 2 + (c.z - RT.pz) ** 2))
+      .slice(0, 4)
+    lampLights.forEach((l, i) => {
+      const src = near[i]
+      if (!src) return
+      l.position.set(src.x, 4.7, src.z)
+      l.intensity = 55 * b
+    })
   })
-  return <hemisphereLight ref={hemi} args={['#1a2440', '#05060a', 0.3]} />
+
+  return (
+    <>
+      <directionalLight ref={sun} castShadow intensity={3.2} color="#fff2d8" />
+      <primitive object={sunTarget} />
+      <directionalLight ref={moon} intensity={0.5} color="#7a8dc4" />
+      <primitive object={moonTarget} />
+      <hemisphereLight ref={hemi} args={['#bcd8ff', '#8a8d84', 0.85]} />
+      {lampLights.map((l, i) => (
+        <primitive key={i} object={l} />
+      ))}
+    </>
+  )
 }
 
 function GameLoop() {
@@ -43,41 +116,40 @@ function GameLoop() {
     const phase = st.phase
 
     if (phase === 'playing') {
-      updateInteract()
+      updateDayNight(dt)
       updatePlayer(dt, camera as THREE.PerspectiveCamera)
-      updateNight(dt)
-      setCssVar('--threat', String(Math.min(1, RT.threat)))
-      setCssVar('--lightning', String(RT.lightning))
+      updateRobbery(dt)
+      updateTraffic(dt)
+      updateCopCars(dt)
+      updatePeds(dt)
+      updatePolice(dt)
+      RT.zone = zoneName(RT.px, RT.pz)
     } else {
       Input.clear()
-      if (phase !== 'menu' && phase !== 'howto' && phase !== 'settings') {
-        if (document.pointerLockElement) unlockControls()
-      }
+      if (document.pointerLockElement) unlockControls()
       if (phase === 'menu' || phase === 'howto' || phase === 'settings') {
-        // slow idle orbit over the dead block
-        const t = (performance.now() / 1000) * 0.045
-        const r = 36
-        camera.position.set(Math.cos(t) * r, 11 + Math.sin(t * 0.7) * 2.5, Math.sin(t) * r)
-        camera.lookAt(0, 2.5, 0)
+        // slow crane orbit above the whole city
+        const t = (performance.now() / 1000) * 0.03
+        const r = 74
+        camera.position.set(Math.cos(t) * r, 34 + Math.sin(t * 0.7) * 4, Math.sin(t) * r)
+        camera.lookAt(0, 6, 0)
         setCssVar('--threat', '0')
-        setCssVar('--lightning', '0')
       }
     }
 
-    // throttled HUD sync (React renders at ~8Hz, never per frame)
+    // throttled HUD sync (~8Hz)
     syncT.current += dtRaw
     if (syncT.current > 0.12) {
       syncT.current = 0
       if (st.phase === 'playing') {
         st.setHud({
-          battery: Math.round(RT.battery),
-          spares: RT.spareBatteries,
-          power: Math.round(RT.blockPower),
-          caches: RT.cachesFound,
-          lanterns: RT.lanterns,
-          fuel: RT.fuel,
-          generatorOn: RT.generatorOn,
+          cash: Math.round(RT.cash),
+          wanted: RT.wanted,
+          cops: RT.footCops.length + RT.copCars.filter((c) => c.chasing).length,
+          clock: RT.clock,
+          zone: RT.zone,
           prompt: RT.prompt,
+          robProgress: RT.robProgress,
         })
         const now = performance.now() / 1000
         const subs = RT.subs.filter((s) => now - s.t < 7).map((s) => ({ id: s.id, text: s.text }))
@@ -94,32 +166,61 @@ function GameLoop() {
 
 export default function Game() {
   const quality = useStore((s) => s.settings.quality)
+  const wrap = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     applySettingsFlags(useStore.getState().settings)
-    return attachInput()
+    const detach = attachInput()
+
+    const el = wrap.current
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (target.closest('button') || target.closest('input')) return
+      if (useStore.getState().phase === 'playing') lockControls()
+    }
+    const onPlc = () => {
+      if (!document.pointerLockElement && useStore.getState().phase === 'playing') {
+        useStore.getState().setPhase('paused')
+      }
+    }
+    el?.addEventListener('click', onClick)
+    document.addEventListener('pointerlockchange', onPlc)
+    return () => {
+      detach()
+      el?.removeEventListener('click', onClick)
+      document.removeEventListener('pointerlockchange', onPlc)
+    }
   }, [])
 
   return (
-    <Canvas
-      dpr={quality === 0 ? [0.7, 1] : quality === 1 ? [1, 1.5] : [1, 2]}
-      camera={{ fov: 72, near: 0.1, far: 240, position: [36, 11, 0] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onCreated={({ gl }) => {
-        gl.toneMappingExposure = 1.12
-      }}
-    >
-      <color attach="background" args={['#060810']} />
-      <fogExp2 attach="fog" args={['#060810', 0.03]} />
-      <directionalLight position={[30, 60, -20]} intensity={0.24} color="#5a6cff" />
-      <AtmosphereSync />
-      <City />
-      <PlayerRig />
-      <Watchers />
-      <Pickups />
-      <Weather />
-      <Effects />
-      <GameLoop />
-    </Canvas>
+    <div ref={wrap} className="absolute inset-0">
+      <Canvas
+        dpr={quality === 0 ? [0.7, 1] : quality === 1 ? [1, 1.5] : [1, 2]}
+        camera={{ fov: 60, near: 0.1, far: 500, position: [60, 30, 0] }}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        shadows={quality >= 1}
+        onCreated={({ gl }) => {
+          gl.toneMappingExposure = 1.3
+        }}
+      >
+        <color attach="background" args={['#0a0f1c']} />
+        <fogExp2 attach="fog" args={['#0a0f1c', 0.012]} />
+        <LightRig />
+        <Sky />
+        <City />
+        <TrafficCars />
+        <ParkedCars />
+        <PoliceCars />
+        <Peds />
+        <FootCops />
+        <PlayerRig />
+        <Suspense fallback={null}>
+          <Character />
+        </Suspense>
+        <Effects />
+        <NightMatSync />
+        <GameLoop />
+      </Canvas>
+    </div>
   )
 }

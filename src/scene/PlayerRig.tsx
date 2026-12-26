@@ -1,105 +1,50 @@
 import * as THREE from 'three'
-import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { PointerLockControls } from '@react-three/drei'
-import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdlib'
 import { RT } from '../state/runtime'
-import { useStore } from '../state/store'
-
-let controlsInstance: PointerLockControlsImpl | null = null
+import { CITY } from '../systems/worldgen'
+import { requestPointerLock, exitPointerLock } from '../systems/input'
 
 export function lockControls() {
-  controlsInstance?.lock()
+  requestPointerLock()
 }
 
 export function unlockControls() {
-  controlsInstance?.unlock()
+  exitPointerLock()
 }
 
-const dirVec = new THREE.Vector3()
+const head = new THREE.Vector3()
+const desired = new THREE.Vector3()
+const cand = new THREE.Vector3()
 
+function camBlocked(x: number, y: number, z: number): boolean {
+  for (const c of CITY.colliders) {
+    if (c.h === undefined) continue
+    if (y < c.h + 0.35 && Math.abs(x - c.x) < c.hw + 0.4 && Math.abs(z - c.z) < c.hd + 0.4) return true
+  }
+  return false
+}
+
+/** Third-person camera rig. */
 export default function PlayerRig() {
-  const controls = useRef<PointerLockControlsImpl>(null!)
-  const spot = useRef<THREE.SpotLight>(null!)
-  const cone = useRef<THREE.Mesh>(null!)
-  const target = useMemo(() => new THREE.Object3D(), [])
-  const sensitivity = useStore((s) => s.settings.sensitivity)
-  const setPhase = useStore((s) => s.setPhase)
-
-  // flashlight volumetric cone: apex at camera, base ~15m ahead along -Z
-  const coneGeo = useMemo(() => {
-    const g = new THREE.ConeGeometry(2.6, 15, 24, 1, true)
-    g.translate(0, -7.5, 0)
-    g.rotateX(Math.PI / 2)
-    return g
-  }, [])
-  const coneMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#ffe9c4',
-        transparent: true,
-        opacity: 0.045,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    [],
-  )
-
-  useEffect(() => {
-    controlsInstance = controls.current
-    controls.current.pointerSpeed = useStore.getState().settings.sensitivity
-    if (spot.current) spot.current.target = target
-    return () => {
-      controlsInstance = null
+  useFrame(({ camera }, dtRaw) => {
+    const pitch = 0.36 + RT.camPitch
+    const dist = RT.sprint ? 6.4 : 6.0
+    const cosP = Math.cos(pitch)
+    head.set(RT.px, 1.5, RT.pz)
+    desired.set(
+      RT.px + Math.sin(RT.camYaw) * cosP * dist,
+      1.55 + Math.sin(pitch) * dist,
+      RT.pz + Math.cos(RT.camYaw) * cosP * dist,
+    )
+    let t = 1
+    for (; t > 0.3; t -= 0.12) {
+      cand.lerpVectors(head, desired, t)
+      if (!camBlocked(cand.x, cand.y, cand.z)) break
     }
-  }, [target])
-
-  useEffect(() => {
-    if (controls.current) controls.current.pointerSpeed = sensitivity
-  }, [sensitivity])
-
-  useFrame(({ camera, clock }) => {
-    const cam = camera as THREE.PerspectiveCamera
-    cam.getWorldDirection(dirVec)
-    const on = RT.flashOn && RT.battery > 0
-    const s = spot.current
-    if (s) {
-      s.position.copy(cam.position).addScaledVector(dirVec, 0.25)
-      s.position.y -= 0.18
-      target.position.copy(cam.position).addScaledVector(dirVec, 14)
-      s.intensity = on ? 150 * RT.flashFlicker : 0
-    }
-    if (cone.current) {
-      cone.current.visible = on
-      if (on) {
-        cone.current.position.copy(cam.position).addScaledVector(dirVec, 0.4)
-        cone.current.quaternion.copy(cam.quaternion)
-        coneMat.opacity = 0.035 * RT.flashFlicker + 0.008 * Math.sin(clock.elapsedTime * 24)
-      }
-    }
+    const smooth = Math.min(1, dtRaw * 10)
+    camera.position.lerp(cand, smooth)
+    camera.lookAt(head)
   })
 
-  return (
-    <>
-      <PointerLockControls
-        ref={controls}
-        makeDefault
-        onUnlock={() => {
-          if (useStore.getState().phase === 'playing') setPhase('paused')
-        }}
-      />
-      <spotLight
-        ref={spot}
-        angle={0.5}
-        penumbra={0.72}
-        distance={30}
-        decay={1.6}
-        intensity={0}
-        color="#ffe9c4"
-      />
-      <primitive object={target} />
-      <mesh ref={cone} geometry={coneGeo} material={coneMat} frustumCulled={false} />
-    </>
-  )
+  return null
 }

@@ -1,211 +1,305 @@
-import { mulberry32, rand, pick } from '../lib/rng'
+import { mulberry32, rand } from '../lib/rng'
 
-/** The city block is generated once, deterministically, at module load. */
+/**
+ * CRIME CITY — V3.0 open-city layout.
+ * 3x3 blocks, 4x4 road grid with a lane graph for traffic, sidewalk shops,
+ * plaza + park, parked cars, lamps, traffic lights and world bounds.
+ * All building/prop MESHES come from Blender-generated GLBs (see scripts/blen/).
+ */
 
-export interface V2 {
+export interface V2 { x: number; z: number }
+export interface AABB { x: number; z: number; hw: number; hd: number; h?: number }
+
+export type BuildingModel = 'tower' | 'office_mid' | 'apartment' | 'block_shop' | 'hotel' | 'cafe'
+export interface BuildingDef {
   x: number
   z: number
-}
-export interface Building {
-  x: number
-  z: number
+  model: BuildingModel
   w: number
   d: number
   h: number
-  tone: number // 0..1 shade variation
-}
-export interface Lamp {
-  x: number
-  z: number
-  group: number // 0: x=0 avenue, 1: z=0 avenue, 2: ring NS roads, 3: ring EW roads
-}
-export interface Car {
-  x: number
-  z: number
-  rot: 0 | 1 // 0: long axis along Z, 1: long axis along X
-}
-export interface LitWindow {
-  x: number
-  y: number
-  z: number
-  rotY: number
-  warm: boolean
-}
-export interface Decal {
-  x: number
-  z: number
-  rot: 0 | 1
 }
 
-export interface World {
-  buildings: Building[]
-  colliders: { x: number; z: number; hw: number; hd: number }[]
-  lamps: Lamp[]
-  cars: Car[]
-  dashes: Decal[]
-  crosswalks: Decal[]
-  caches: V2[]
-  batteries: V2[]
-  lanterns: V2[]
-  fuels: V2[]
-  phone: V2
-  radio: V2
-  kioskLocked: V2
-  kioskOpen: V2
-  generator: V2
-  spawn: { x: number; z: number }
-  watcherSpawns: V2[]
-  waypoints: V2[]
-  litWindows: LitWindow[]
+export interface ShopDef {
+  id: string
+  name: string
+  color: string
+  cash: number
+  /** stall center (on the sidewalk band, back against the building zone) */
+  x: number
+  z: number
+  /** 0:+Z  1:+X  2:-Z  3:-X (direction the counter faces, toward the road) */
+  facing: 0 | 1 | 2 | 3
+  /** robbery interaction point (front of the counter) */
+  robX: number
+  robZ: number
 }
 
-function generate(seed: number): World {
-  const rng = mulberry32(seed)
-  const buildings: Building[] = []
-  const colliders: World['colliders'] = []
-  const lamps: Lamp[] = []
-  const cars: Car[] = []
-  const dashes: Decal[] = []
-  const crosswalks: Decal[] = []
-  const litWindows: LitWindow[] = []
+export interface ParkedCar { x: number; z: number; yaw: number; model: 0 | 1 | 2 }
+export interface PropDef { x: number; z: number; rotY: number }
 
-  // --- Buildings: 4 lots per quadrant, jittered footprints -------------------
-  const lotCenters = [14, 30]
-  for (const qx of [-1, 1]) {
-    for (const qz of [-1, 1]) {
-      for (const lx of lotCenters) {
-        for (const lz of lotCenters) {
-          const x = qx * lx + rand(rng, -1.6, 1.6)
-          const z = qz * lz + rand(rng, -1.6, 1.6)
-          const w = rand(rng, 9, 12.5)
-          const d = rand(rng, 9, 12.5)
-          const h = rand(rng, 10, 24)
-          buildings.push({ x, z, w, d, h, tone: rng() })
-          colliders.push({ x, z, hw: w / 2, hd: d / 2 })
-        }
-      }
+export interface City {
+  roadCoords: number[]
+  roadHalf: number
+  bound: number
+  buildings: BuildingDef[]
+  shops: ShopDef[]
+  parked: ParkedCar[]
+  lamps: PropDef[]
+  tlights: PropDef[]
+  trees: PropDef[]
+  benches: PropDef[]
+  hydrants: PropDef[]
+  bins: PropDef[]
+  busstops: PropDef[]
+  kiosks: PropDef[]
+  plaza: { fountain: V2 }
+  parkCenter: V2
+  spawn: V2
+  colliders: AABB[]
+  blockCenters: V2[]
+}
+
+const MODEL_SIZE: Record<BuildingModel, [number, number, number]> = {
+  tower: [16, 28.2, 16],
+  office_mid: [14, 16.2, 12],
+  apartment: [12, 13.2, 11],
+  block_shop: [18, 7.2, 10],
+  hotel: [13, 22.2, 13],
+  cafe: [10, 4.2, 8],
+}
+
+function generate(): City {
+  const rng = mulberry32(20261225)
+  const roadCoords = [-66, -22, 22, 66]
+  const roadHalf = 6
+  const bound = 84
+
+  const buildings: BuildingDef[] = []
+  const shops: ShopDef[] = []
+  const parked: ParkedCar[] = []
+  const lamps: PropDef[] = []
+  const tlights: PropDef[] = []
+  const trees: PropDef[] = []
+  const benches: PropDef[] = []
+  const hydrants: PropDef[] = []
+  const bins: PropDef[] = []
+  const busstops: PropDef[] = []
+  const kiosks: PropDef[] = []
+  const colliders: AABB[] = []
+  const blockCenters: V2[] = [-44, 0, 44].flatMap((x) => [-44, 0, 44].map((z) => ({ x, z })))
+
+  const addB = (bx: number, bz: number, ox: number, oz: number, model: BuildingModel) => {
+    const [w, h, d] = MODEL_SIZE[model]
+    const x = bx + ox
+    const z = bz + oz
+    buildings.push({ x, z, model, w, d, h })
+    colliders.push({ x, z, hw: w / 2, hd: d / 2, h })
+  }
+
+  // ---- blocks -----------------------------------------------------------------
+  // (0,0) plaza, (-44,-44) park; the rest get buildings.
+  addB(0, -44, 0, 0, 'tower')
+  addB(44, 0, 0, 0, 'tower')
+  addB(-44, 44, -6, -6, 'apartment')
+  addB(-44, 44, 7, 7, 'cafe')
+  addB(44, 44, 0, 0, 'hotel')
+  addB(0, 44, 0, 0, 'office_mid')
+  addB(44, -44, 0, -7.5, 'block_shop')
+  addB(44, -44, 0, 8.5, 'cafe')
+  addB(-44, 0, -6, -6, 'apartment')
+  addB(-44, 0, 7, 7, 'cafe')
+
+  // ---- shops: stalls on sidewalk bands, counter facing the road ---------------
+  interface ShopSpec { bx: number; bz: number; edge: 'N' | 'S' | 'E' | 'W'; along: number; name: string; color: string; cash: number }
+  const shopSpecs: ShopSpec[] = [
+    { bx: -44, bz: 0, edge: 'E', along: -8, name: 'AL-FATAH MART', color: '#2e8b57', cash: 900 },
+    { bx: -44, bz: 0, edge: 'W', along: 6, name: 'ZAR GOLD JEWELLERS', color: '#c9a227', cash: 2200 },
+    { bx: 0, bz: -44, edge: 'S', along: -6, name: 'KARACHI BIRYANI CO.', color: '#c0392b', cash: 1400 },
+    { bx: 0, bz: -44, edge: 'E', along: 8, name: 'MOBILE MARKET', color: '#2980b9', cash: 800 },
+    { bx: 44, bz: 0, edge: 'N', along: -4, name: 'CITY BANK ATM PLAZA', color: '#5d6d7e', cash: 2600 },
+    { bx: 44, bz: -44, edge: 'W', along: -6, name: 'ELECTRONICS BAZAAR', color: '#8e44ad', cash: 1100 },
+    { bx: -44, bz: 44, edge: 'N', along: -5, name: 'DESI CAFE', color: '#d35400', cash: 700 },
+    { bx: 0, bz: 44, edge: 'E', along: 6, name: '24/7 PHARMACY', color: '#16a085', cash: 750 },
+    { bx: 44, bz: 44, edge: 'S', along: 5, name: 'SPORTS CORNER', color: '#27ae60', cash: 850 },
+    { bx: 0, bz: 44, edge: 'W', along: -7, name: 'PHOTO STUDIO', color: '#7f8c8d', cash: 600 },
+  ]
+  for (const s of shopSpecs) {
+    // stall center sits 1.5 inside the block edge; rob point 0.4 further toward the road
+    const e = 16 // block half size
+    let x = 0, z = 0, rx = 0, rz = 0, facing: 0 | 1 | 2 | 3 = 0
+    if (s.edge === 'E') { x = s.bx + e - 1.5; z = s.bz + s.along; rx = s.bx + e - 0.4; rz = s.bz + s.along; facing = 1 }
+    if (s.edge === 'W') { x = s.bx - e + 1.5; z = s.bz + s.along; rx = s.bx - e + 0.4; rz = s.bz + s.along; facing = 3 }
+    if (s.edge === 'S') { x = s.bx + s.along; z = s.bz + e - 1.5; rx = s.bx + s.along; rz = s.bz + e - 0.4; facing = 0 } // road south of the block = +Z side
+    if (s.edge === 'N') { x = s.bx + s.along; z = s.bz - e + 1.5; rx = s.bx + s.along; rz = s.bz - e + 0.4; facing = 2 }
+    shops.push({ id: `${s.name}`, name: s.name, color: s.color, cash: s.cash, x, z, facing, robX: rx, robZ: rz })
+    // stall colliders: counter box + back panel
+    if (s.edge === 'E' || s.edge === 'W') {
+      colliders.push({ x, z, hw: 0.35, hd: 1.2, h: 1.1 }) // counter
+      colliders.push({ x: x + (s.edge === 'E' ? -1.45 : 1.45), z, hw: 0.18, hd: 1.35, h: 2.6 }) // back wall
+    } else {
+      colliders.push({ x, z, hw: 1.2, hd: 0.35, h: 1.1 })
+      colliders.push({ x, z: z + (s.edge === 'S' ? -1.45 : 1.45), hw: 1.35, hd: 0.18, h: 2.6 })
     }
   }
 
-  // A few lit windows on ~half the buildings ("the living 1%")
-  const warm = [true, true, false]
-  buildings.forEach((b, i) => {
-    if (i % 2 === 0) return
-    const count = randInt(rng, 1, 2)
-    for (let k = 0; k < count; k++) {
-      const side = randInt(rng, 0, 3)
-      const y = pick(rng, [3.5, 5.2, 7, 9])
-      let x = b.x
-      let z = b.z
-      let rotY = 0
-      if (side === 0) { z = b.z + b.d / 2 + 0.07; rotY = 0 }
-      else if (side === 1) { z = b.z - b.d / 2 - 0.07; rotY = Math.PI }
-      else if (side === 2) { x = b.x + b.w / 2 + 0.07; rotY = Math.PI / 2 }
-      else { x = b.x - b.w / 2 - 0.07; rotY = -Math.PI / 2 }
-      litWindows.push({ x, y, z, rotY, warm: pick(rng, warm) })
+  // ---- parked cars along roads (avoid intersections & the spawn area) -----------
+  const nearIntersection = (v: number) => roadCoords.some((r) => Math.abs(v - r) < 11)
+  const nearSpawn = (x: number, z: number) => Math.hypot(x - 6, z - 10) < 15
+  for (const rx of roadCoords) {
+    for (let z = -58; z <= 58; z += 9.2) {
+      if (nearIntersection(z) || rng() < 0.25) continue
+      for (const side of [-1, 1]) {
+        if (rng() < 0.45) continue
+        const px = rx + side * 4.4
+        if (nearSpawn(px, z)) continue
+        parked.push({ x: px, z, yaw: side > 0 ? 0 : Math.PI, model: Math.floor(rand(rng, 0, 3)) as 0 | 1 | 2 })
+      }
     }
+  }
+  for (const rz of roadCoords) {
+    for (let x = -58; x <= 58; x += 9.2) {
+      if (nearIntersection(x) || rng() < 0.25) continue
+      for (const side of [-1, 1]) {
+        if (rng() < 0.45) continue
+        const pz = rz + side * 4.4
+        if (nearSpawn(x, pz)) continue
+        parked.push({ x, z: pz, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2, model: Math.floor(rand(rng, 0, 3)) as 0 | 1 | 2 })
+      }
+    }
+  }
+  for (const p of parked) {
+    const along = Math.abs(Math.sin(p.yaw)) > 0.5
+    colliders.push(along ? { x: p.x, z: p.z, hw: 2.3, hd: 1.1, h: 1.6 } : { x: p.x, z: p.z, hw: 1.1, hd: 2.3, h: 1.6 })
+  }
+
+  // ---- lamps (alternating sides), traffic lights, props -------------------------
+  let flip = 1
+  for (const rx of roadCoords) {
+    for (let z = -50; z <= 50; z += 25) {
+      if (nearIntersection(z)) continue
+      lamps.push({ x: rx + flip * 6.8, z, rotY: flip > 0 ? Math.PI : 0 })
+      flip = -flip
+    }
+  }
+  for (const rz of roadCoords) {
+    for (let x = -50; x <= 50; x += 25) {
+      if (nearIntersection(x)) continue
+      lamps.push({ x, z: rz + flip * 6.8, rotY: flip > 0 ? -Math.PI / 2 : Math.PI / 2 })
+      flip = -flip
+    }
+  }
+  // traffic lights at the 4 central intersections, two corners each
+  for (const rx of [-22, 22]) {
+    for (const rz of [-22, 22]) {
+      tlights.push({ x: rx + 7.2, z: rz + 7.2, rotY: Math.PI * 0.75 })
+      tlights.push({ x: rx - 7.2, z: rz - 7.2, rotY: -Math.PI * 0.25 })
+    }
+  }
+
+  // park (-44,-44)
+  const parkTrees: V2[] = [
+    { x: -54, z: -54 }, { x: -36, z: -52 }, { x: -52, z: -36 }, { x: -34, z: -34 },
+    { x: -44, z: -52 }, { x: -34, z: -46 }, { x: -54, z: -44 }, { x: -40, z: -40 },
+  ]
+  parkTrees.forEach((t) => { trees.push({ x: t.x, z: t.z, rotY: rand(rng, 0, 6.28) }); colliders.push({ x: t.x, z: t.z, hw: 0.5, hd: 0.5, h: 3 }) })
+  ;[
+    { x: -48, z: -38, rotY: Math.PI / 2 }, { x: -38, z: -48, rotY: 0 }, { x: -44, z: -33, rotY: Math.PI },
+  ].forEach((b) => { benches.push(b); colliders.push({ x: b.x, z: b.z, hw: 1.0, hd: 0.4, h: 0.9 }) })
+  busstops.push({ x: -28.5, z: -44, rotY: -Math.PI / 2 })
+  colliders.push({ x: -28.5, z: -44, hw: 1.0, hd: 2.0, h: 2.6 })
+
+  // plaza (0,0): fountain, benches, trees, bins, hydrants, kiosks
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4
+    trees.push({ x: Math.cos(a) * 11, z: Math.sin(a) * 11, rotY: rand(rng, 0, 6.28) })
+    colliders.push({ x: Math.cos(a) * 11, z: Math.sin(a) * 11, hw: 0.5, hd: 0.5, h: 3 })
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 1.1
+    benches.push({ x: Math.cos(a) * 7.5, z: Math.sin(a) * 7.5, rotY: -a + Math.PI / 2 })
+    colliders.push({ x: Math.cos(a) * 7.5, z: Math.sin(a) * 7.5, hw: 0.9, hd: 0.4, h: 0.9 })
+  }
+  bins.push({ x: 5.5, z: 5.5, rotY: 0 }, { x: -5.5, z: -5.5, rotY: 0 }, { x: 6.5, z: -4.5, rotY: 0 })
+  hydrants.push({ x: -12.5, z: 9.5, rotY: 0 }, { x: 21.5, z: -34.5, rotY: 0 }, { x: 34.5, z: 21.5, rotY: 0 }, { x: -34.5, z: 12.5, rotY: 0 })
+  kiosks.push({ x: 12.5, z: -9.5, rotY: Math.PI / 4 }, { x: -9.5, z: 12.5, rotY: -Math.PI / 4 })
+  colliders.push({ x: 12.5, z: -9.5, hw: 1.0, hd: 1.0, h: 2.4 }, { x: -9.5, z: 12.5, hw: 1.0, hd: 1.0, h: 2.4 })
+  busstops.push({ x: 28.5, z: 0, rotY: -Math.PI / 2 }, { x: 0, z: 28.5, rotY: Math.PI })
+  colliders.push({ x: 28.5, z: 0, hw: 1.0, hd: 2.0, h: 2.6 }, { x: 0, z: 28.5, hw: 2.0, hd: 1.0, h: 2.6 })
+
+  // sidewalk bins & trees scatter
+  bins.push({ x: -22 + 7.6, z: 30, rotY: 0 }, { x: 66 - 7.6, z: 12, rotY: 0 })
+  ;[{ x: 7.4, z: -66 + 20 }, { x: -7.4, z: 66 - 26 }, { x: 66 - 20, z: 7.4 }].forEach((t) => {
+    trees.push({ x: t.x, z: t.z, rotY: rand(rng, 0, 6.28) })
+    colliders.push({ x: t.x, z: t.z, hw: 0.5, hd: 0.5, h: 3 })
   })
 
-  // --- Lamps -----------------------------------------------------------------
-  for (const z of [-40, -26, -12, 12, 26, 40]) lamps.push({ x: z % 26 === 0 ? 5.6 : -5.6, z, group: 0 })
-  for (const x of [-40, -26, -12, 12, 26, 40]) lamps.push({ x, z: x % 26 === 0 ? -5.6 : 5.6, group: 1 })
-  for (const z of [-33, -11, 11, 33]) { lamps.push({ x: 49.5, z, group: 2 }); lamps.push({ x: -49.5, z, group: 2 }) }
-  for (const x of [-33, -11, 11, 33]) { lamps.push({ x, z: 49.5, group: 3 }); lamps.push({ x, z: -49.5, group: 3 }) }
-
-  // --- Cars parked along avenues ---------------------------------------------
-  for (const z of [-34, -26, 14, 22, 34]) { cars.push({ x: 3.1, z, rot: 0 }); cars.push({ x: -3.1, z: -z, rot: 0 }) }
-  for (const x of [-18, 10, 30]) { cars.push({ x, z: 3.1, rot: 1 }); cars.push({ x: -x, z: -3.1, rot: 1 }) }
-  cars.push({ x: 41, z: -20, rot: 1 }, { x: -41, z: 20, rot: 1 }, { x: 20, z: 41, rot: 0 }, { x: -20, z: -41, rot: 0 })
-  for (const c of cars) {
-    colliders.push(c.rot === 0 ? { x: c.x, z: c.z, hw: 1.05, hd: 2.25 } : { x: c.x, z: c.z, hw: 2.25, hd: 1.05 })
-  }
-
-  // --- Lane dashes + crosswalk stripes ----------------------------------------
-  for (let z = -42; z <= 42; z += 6) {
-    if (Math.abs(z) > 5.5) dashes.push({ x: 0, z, rot: 0 })
-    if (Math.abs(z) > 5.5) dashes.push({ x: 0.12, z: z + 44, rot: 0 })
-    if (Math.abs(z) > 5.5) dashes.push({ x: -0.12, z: z - 44, rot: 0 })
-  }
-  for (let x = -42; x <= 42; x += 6) {
-    if (Math.abs(x) > 5.5) dashes.push({ x, z: 0, rot: 1 })
-    if (Math.abs(x) > 5.5) dashes.push({ x: x + 44, z: 0.12, rot: 1 })
-    if (Math.abs(x) > 5.5) dashes.push({ x: x - 44, z: -0.12, rot: 1 })
-  }
-  for (const ix of [-44, 0, 44]) {
-    for (const iz of [-44, 0, 44]) {
-      if (ix === 0 && iz === 0) continue
-      for (let k = -2; k <= 2; k++) {
-        if (Math.abs(ix) === 44 && Math.abs(iz) === 44) continue
-        crosswalks.push({ x: ix + k * 1.1, z: iz + 5.4, rot: 0 })
-        crosswalks.push({ x: ix + k * 1.1, z: iz - 5.4, rot: 0 })
-        crosswalks.push({ x: ix + 5.4, z: iz + k * 1.1, rot: 1 })
-        crosswalks.push({ x: ix - 5.4, z: iz + k * 1.1, rot: 1 })
-      }
-    }
-  }
-
-  // --- Props ------------------------------------------------------------------
-  const phone = { x: -6.8, z: 10 }
-  const radio = { x: 6.8, z: -10 }
-  const kioskLocked = { x: 5.6, z: -8.5 }
-  const kioskOpen = { x: -5.6, z: 8.5 }
-  const generator = { x: 7.5, z: 7.5 }
+  // world bounds (concrete walls)
   colliders.push(
-    { x: phone.x, z: phone.z, hw: 0.7, hd: 0.55 },
-    { x: radio.x, z: radio.z, hw: 0.65, hd: 0.5 },
-    { x: kioskLocked.x, z: kioskLocked.z, hw: 1.15, hd: 1.15 },
-    { x: kioskOpen.x, z: kioskOpen.z, hw: 1.15, hd: 1.15 },
-    { x: generator.x, z: generator.z, hw: 1.4, hd: 1.4 },
-  )
-
-  // --- Fence (world bounds) ----------------------------------------------------
-  const F = 52.6
-  colliders.push(
-    { x: 0, z: F, hw: F + 1, hd: 0.4 },
-    { x: 0, z: -F, hw: F + 1, hd: 0.4 },
-    { x: F, z: 0, hw: 0.4, hd: F + 1 },
-    { x: -F, z: 0, hw: 0.4, hd: F + 1 },
+    { x: 0, z: bound, hw: bound + 2, hd: 0.6, h: 2.6 },
+    { x: 0, z: -bound, hw: bound + 2, hd: 0.6, h: 2.6 },
+    { x: bound, z: 0, hw: 0.6, hd: bound + 2, h: 2.6 },
+    { x: -bound, z: 0, hw: 0.6, hd: bound + 2, h: 2.6 },
   )
 
   return {
+    roadCoords,
+    roadHalf,
+    bound,
     buildings,
-    colliders,
+    shops,
+    parked,
     lamps,
-    cars,
-    dashes,
-    crosswalks,
-    caches: [
-      { x: -22, z: 22 },
-      { x: 22, z: -22 },
-      { x: -22, z: -22 },
-    ],
-    batteries: [
-      { x: 6.8, z: 20 }, { x: -6.8, z: -20 }, { x: 20, z: 6.8 }, { x: -20, z: -6.8 },
-      { x: 5.6, z: 33 }, { x: -5.6, z: -33 }, { x: 5.6, z: -26 }, { x: -5.6, z: 26 },
-    ],
-    lanterns: [{ x: 6.8, z: -20 }, { x: -6.8, z: 20 }, { x: 26, z: 6.8 }],
-    fuels: [
-      { x: 33, z: 5.6 }, { x: -33, z: -5.6 }, { x: -5.6, z: -40 }, { x: 5.6, z: 40 },
-      { x: 12, z: 49.5 }, { x: -12, z: -49.5 },
-    ],
-    phone,
-    radio,
-    kioskLocked,
-    kioskOpen,
-    generator,
-    spawn: { x: 0, z: 36 },
-    watcherSpawns: [{ x: -38, z: -38 }, { x: 38, z: -38 }, { x: -38, z: 38 }],
-    waypoints: [
-      { x: 0, z: 0 }, { x: 0, z: 22 }, { x: 0, z: -22 }, { x: 22, z: 0 }, { x: -22, z: 0 },
-      { x: 0, z: 44 }, { x: 0, z: -44 }, { x: 44, z: 0 }, { x: -44, z: 0 },
-      { x: 44, z: 44 }, { x: -44, z: -44 }, { x: 44, z: -44 }, { x: -44, z: 44 },
-    ],
-    litWindows,
+    tlights,
+    trees,
+    benches,
+    hydrants,
+    bins,
+    busstops,
+    kiosks,
+    plaza: { fountain: { x: 0, z: 0 } },
+    parkCenter: { x: -44, z: -44 },
+    spawn: { x: 6, z: 10 },
+    colliders,
+    blockCenters,
   }
 }
 
-function randInt(rng: () => number, min: number, max: number) {
-  return Math.floor(min + rng() * (max - min + 1))
+export const CITY = generate()
+
+/** Lane-graph nodes = grid intersections. Adjacency: same row/column neighbors. */
+export const ROAD_NODES: V2[] = CITY.roadCoords.flatMap((x) =>
+  CITY.roadCoords.map((z) => ({ x, z })),
+)
+
+export function nodeNeighbors(i: number): number[] {
+  const n = CITY.roadCoords.length
+  const cx = Math.floor(i / n)
+  const cz = i % n
+  const out: number[] = []
+  if (cx > 0) out.push(i - n)
+  if (cx < n - 1) out.push(i + n)
+  if (cz > 0) out.push(i - 1)
+  if (cz < n - 1) out.push(i + 1)
+  return out
 }
 
-export const WORLD = generate(20260214)
+export function nearestNode(x: number, z: number): number {
+  let best = 0
+  let bd = Infinity
+  for (let i = 0; i < ROAD_NODES.length; i++) {
+    const d = (ROAD_NODES[i].x - x) ** 2 + (ROAD_NODES[i].z - z) ** 2
+    if (d < bd) { bd = d; best = i }
+  }
+  return best
+}
+
+export function zoneName(x: number, z: number): string {
+  if (Math.abs(x) < 16 && Math.abs(z) < 16) return 'CENTRAL PLAZA'
+  if (x < -28 && z < -28) return 'CITY PARK'
+  if (z < -22) return 'NORTH SIDE'
+  if (z > 22) return 'SOUTH SIDE'
+  if (x < -22) return 'WEST END'
+  if (x > 22) return 'EAST END'
+  return 'DOWNTOWN'
+}

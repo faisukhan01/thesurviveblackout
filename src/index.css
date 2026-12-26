@@ -210,3 +210,142 @@ html[data-reduced="1"] .flash-overlay { opacity: calc(var(--lightning) * 0.08); 
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
+
+/* ================= CRIME CITY HUD (V3.0) ================= */
+.money {
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #63e07f;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 18px rgba(77, 255, 136, 0.3);
+  font-variant-numeric: tabular-nums;
+}
+.stars-row {
+  font-size: clamp(14px, 2vw, 20px);
+  letter-spacing: 0.3em;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+.stars-row span {
+  color: rgba(255, 255, 255, 0.18);
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+.stars-row span.lit {
+  color: #f0b64a;
+  text-shadow: 0 0 12px rgba(240, 182, 74, 0.85);
+}
+.cops-label {
+  font-size: 9.5px;
+  letter-spacing: 0.26em;
+  color: rgba(230, 233, 242, 0.45);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.cops-label.hot {
+  color: #ff7a7a;
+  animation: lowpulse 1s ease-in-out infinite;
+}
+.clockchip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(4, 6, 12, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 5px 12px;
+  backdrop-filter: blur(8px);
+}
+.clock-text {
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgba(230, 233, 242, 0.8);
+  white-space: nowrap;
+}
+.clock-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.segbtn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(230, 233, 242, 0.4);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.segbtn:hover { color: rgba(230, 233, 242, 0.85); }
+.segbtn.active {
+  background: rgba(240, 182, 74, 0.16);
+  border-color: rgba(240, 182, 74, 0.5);
+  color: #f0b64a;
+}
+.mm-wrap {
+  position: relative;
+  width: clamp(120px, 16vw, 180px);
+  height: clamp(120px, 16vw, 180px);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.65);
+}
+.mm-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mm-compass {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(4, 6, 12, 0.6);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+.zone-label {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  color: rgba(230, 233, 242, 0.55);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.robbar-wrap {
+  position: absolute;
+  bottom: 44vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px, 70vw);
+  text-align: center;
+}
+.robbar-label {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: #ffd28a;
+  margin-bottom: 6px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.robbar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.robbar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d8a437, #ffe08a);
+  transition: width 0.1s linear;
+}
+.busted-title {
+  font-size: clamp(3.4rem, 12vw, 7.5rem);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ff5a5a;
+  text-shadow: 0 0 30px rgba(255, 60, 60, 0.5), 0 4px 0 rgba(0, 0, 0, 0.6);
+}

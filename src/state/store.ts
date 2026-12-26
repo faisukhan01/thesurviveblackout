@@ -1,35 +1,27 @@
 import { create } from 'zustand'
 
-export type Phase = 'menu' | 'howto' | 'settings' | 'playing' | 'paused' | 'dead' | 'summary' | 'ending'
-export type Ending = 'DAWN' | 'FIRST_LIGHT' | 'PERFECT_GRID' | 'BLACKOUT'
+export type Phase = 'menu' | 'howto' | 'settings' | 'playing' | 'paused' | 'busted'
+/** 0 = DAY, 1 = NIGHT, 2 = AUTO CYCLE */
+export type TimeOfDay = 0 | 1 | 2
 
 export interface Settings {
   sensitivity: number
   volume: number
   quality: 0 | 1 | 2 // low / medium / high
-  subtitles: boolean
-  reducedFlashing: boolean
+  timeOfDay: TimeOfDay
 }
 
 export interface HudState {
-  battery: number
-  spares: number
-  power: number
-  caches: number
-  cachesTotal: number
-  lanterns: number
-  fuel: number
-  generatorOn: boolean
+  cash: number
+  wanted: number
+  cops: number
+  clock: string
+  zone: string
   prompt: string
-  objective: string
-  night: number
-  showPower: boolean
+  robProgress: number // -1 inactive
 }
 
-export interface SubtitleUI {
-  id: number
-  text: string
-}
+export interface SubtitleUI { id: number; text: string }
 
 interface Store {
   phase: Phase
@@ -37,31 +29,26 @@ interface Store {
   settings: Settings
   hud: HudState
   subs: SubtitleUI[]
-  ending: Ending | null
-  summaryNight: number
-  summaryStats: string[]
-  hasSave: boolean
-  saveNight: number
+  bustFine: number
+  bestCash: number
 
   setPhase: (p: Phase) => void
   setSettingsFrom: (f: 'menu' | 'paused') => void
   patchSettings: (s: Partial<Settings>) => void
   setHud: (h: Partial<HudState>) => void
   setSubs: (s: SubtitleUI[]) => void
-  setSummary: (night: number, stats: string[]) => void
-  setEnding: (e: Ending) => void
-  refreshSave: () => void
+  setBust: (fine: number) => void
+  setBestCash: (c: number) => void
 }
 
-const SETTINGS_KEY = 't1p_settings'
-const PROGRESS_KEY = 't1p_progress'
+const SETTINGS_KEY = 't1p_settings_v3'
+const STATS_KEY = 't1p_stats_v3'
 
 export const defaultSettings: Settings = {
   sensitivity: 1,
   volume: 0.8,
   quality: 2,
-  subtitles: true,
-  reducedFlashing: false,
+  timeOfDay: 1,
 }
 
 function loadSettings(): Settings {
@@ -78,23 +65,14 @@ export function saveSettings(s: Settings) {
   } catch { /* ignore */ }
 }
 
-export interface Progress {
-  night: number
-  endingsSeen: Ending[]
+export function loadBest(): number {
+  try {
+    return Number(localStorage.getItem(STATS_KEY) || 0)
+  } catch { return 0 }
 }
 
-export function loadProgress(): Progress {
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY)
-    if (raw) return JSON.parse(raw) as Progress
-  } catch { /* ignore */ }
-  return { night: 1, endingsSeen: [] }
-}
-
-export function saveProgress(p: Progress) {
-  try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(p))
-  } catch { /* ignore */ }
+export function saveBest(c: number) {
+  try { localStorage.setItem(STATS_KEY, String(c)) } catch { /* ignore */ }
 }
 
 export const useStore = create<Store>()((set) => ({
@@ -102,25 +80,17 @@ export const useStore = create<Store>()((set) => ({
   settingsFrom: 'menu',
   settings: loadSettings(),
   hud: {
-    battery: 100,
-    spares: 1,
-    power: 62,
-    caches: 0,
-    cachesTotal: 3,
-    lanterns: 0,
-    fuel: 0,
-    generatorOn: false,
+    cash: 350,
+    wanted: 0,
+    cops: 0,
+    clock: '02:14 AM',
+    zone: 'CENTRAL PLAZA',
     prompt: '',
-    objective: '',
-    night: 1,
-    showPower: false,
+    robProgress: -1,
   },
   subs: [],
-  ending: null,
-  summaryNight: 1,
-  summaryStats: [],
-  hasSave: false,
-  saveNight: 1,
+  bustFine: 0,
+  bestCash: loadBest(),
 
   setPhase: (p) => set({ phase: p }),
   setSettingsFrom: (f) => set({ settingsFrom: f }),
@@ -132,16 +102,10 @@ export const useStore = create<Store>()((set) => ({
     }),
   setHud: (h) => set((st) => ({ hud: { ...st.hud, ...h } })),
   setSubs: (subs) => set({ subs }),
-  setSummary: (summaryNight, summaryStats) => set({ summaryNight, summaryStats }),
-  setEnding: (ending) => set({ ending }),
-  refreshSave: () =>
-    set(() => {
-      const p = loadProgress()
-      return { hasSave: p.night > 1 || p.endingsSeen.length > 0, saveNight: p.night }
-    }),
+  setBust: (fine) => set({ bustFine: fine }),
+  setBestCash: (c) => set({ bestCash: c }),
 }))
 
-/** Sync settings side-effects (CSS flags) — called from the Game scene. */
 export function applySettingsFlags(s: Settings) {
-  document.documentElement.dataset.reduced = s.reducedFlashing ? '1' : '0'
+  document.documentElement.dataset.tod = String(s.timeOfDay)
 }

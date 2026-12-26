@@ -1,147 +1,95 @@
-import * as THREE from 'three'
-import { WORLD, type V2 } from '../systems/worldgen'
+import { CITY, ROAD_NODES, nearestNode, zoneName } from '../systems/worldgen'
 
-/** Mutable per-frame runtime state. Systems mutate this directly (hot path);
- * UI reads it through a throttled sync into the zustand store. */
+/** Mutable per-frame runtime state for the CRIME CITY loop. */
 
-export type WatcherState = 'dormant' | 'patrol' | 'investigate' | 'hunt' | 'retreat'
-
-export interface WatcherRT {
-  pos: THREE.Vector3
-  target: THREE.Vector3
-  faceYaw: number
-  state: WatcherState
-  wanderT: number
-  senseT: number
-  loseT: number
-  active: boolean
-  spawnIdx: number
-}
-
-export type PickupType = 'battery' | 'lantern' | 'fuel' | 'cache'
-export interface PickupRT {
-  type: PickupType
+export interface TrafficRT {
   x: number
   z: number
-  active: boolean
-}
-
-export interface Subtitle {
-  id: number
-  text: string
+  yaw: number
+  speed: number
+  a: number
+  b: number
   t: number
+  model: 0 | 1 | 2
 }
 
-export interface NightConfig {
-  length: number
-  startPower: number
-  drain: number // block power %/s while generator off
-  watchers: number
-  objective: string
-  intro: string
+export interface CopCarRT {
+  x: number
+  z: number
+  yaw: number
+  speed: number
+  a: number
+  b: number
+  t: number
+  chasing: boolean
 }
 
-export const NIGHTS: NightConfig[] = [
-  {
-    length: 240,
-    startPower: 62,
-    drain: 0,
-    watchers: 1,
-    objective: 'Recover 3 supply caches — survive until 06:00',
-    intro: 'Night 1 — Learn the Dark. The grid trickles. Green beacons mark abandoned supply caches.',
-  },
-  {
-    length: 240,
-    startPower: 58,
-    drain: 0.13,
-    watchers: 2,
-    objective: 'Keep Block Power ≥ 40% until dawn — feed the generator',
-    intro: 'Night 2 — Feed the Block. Power is bleeding out. The generator roars, and everything hears it.',
-  },
-  {
-    length: 260,
-    startPower: 54,
-    drain: 0.17,
-    watchers: 3,
-    objective: 'The storm is here. Hold the block — or the dark wins.',
-    intro: 'Night 3 — The 1%. Storm over the dead city. Something counts your streetlamps.',
-  },
-]
+export interface PedRT {
+  x: number
+  z: number
+  yaw: number
+  speed: number
+  /** sidewalk loop of a block: rect corners */
+  corners: { x: number; z: number }[]
+  ci: number
+  idleT: number
+  fleeing: boolean
+}
+
+export interface FootCopRT {
+  x: number
+  z: number
+  yaw: number
+  speed: number
+}
+
+export interface Subtitle { id: number; text: string; t: number }
 
 export const RT = {
-  // run state
-  night: 1,
-  nightTime: 0,
-  running: false,
+  // day/night
+  dayT: 0.25, // 0..1 cycle position (auto mode)
+  nightBlend: 1, // 0 = day, 1 = night (smoothed)
+  clock: '02:14 AM',
 
   // player
-  px: WORLD.spawn.x,
-  pz: WORLD.spawn.z,
-  yaw: 0,
+  px: CITY.spawn.x,
+  pz: CITY.spawn.z,
   vx: 0,
   vz: 0,
-  bobT: 0,
-  stepT: 0,
-  crouch: false,
-  sprint: false,
+  camYaw: 0.6,
+  camPitch: 0.14,
+  charYaw: Math.PI,
+  animState: 'idle' as 'idle' | 'walk' | 'run',
   moving: false,
-  eyeY: 1.7,
+  sprint: false,
+  stepT: 0,
 
-  // light economy
-  battery: 100,
-  spareBatteries: 1,
-  flashOn: false,
-  flashFlicker: 1,
-  lanterns: 0,
-  fuel: 0,
+  // crime economy
+  cash: 350,
+  wanted: 0,
+  heatT: 0, // time since cops last had a bead on you
+  arrestT: 0,
+  bustFlag: false,
+  busts: 0,
+  jobsDone: 0,
 
-  // block power / generator
-  blockPower: 62,
-  generatorOn: false,
-  generatorFuel: 45,
-  cachesFound: 0,
-
-  // narrative flags
-  phoneRinging: false,
-  phoneRingT: 0,
-  phoneAnswered: false,
-  radioUsed: false,
-  codeRevealed: false,
-  kioskLooted: false,
-  kioskOpenLooted: false,
-  radiosDecodedAll: false,
-
-  // thrown decoy lantern
-  lanternThrown: { active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 },
+  // robbery channel
+  robT: 0,
+  robShop: null as string | null,
+  shopCd: new Map<string, number>(),
+  prompt: '',
+  robProgress: -1, // -1 = inactive, else 0..1
 
   // world systems
-  lampGroupsLit: [true, false, false, false] as boolean[],
-  pickups: [] as PickupRT[],
-  watchers: [] as WatcherRT[],
-  noise: [] as { x: number; z: number; r: number }[],
+  traffic: [] as TrafficRT[],
+  copCars: [] as CopCarRT[],
+  footCops: [] as FootCopRT[],
+  peds: [] as PedRT[],
 
-  // atmosphere / tension
-  threat: 0,
-  windowFlash: 0,
-  lightning: 0,
-  silence: 0,
-
-  // stats
-  deaths: 0,
-  nightDeaths: 0,
-  batteriesUsed: 0,
-  incidentsSurvived: 0,
-
-  prompt: '',
-  caughtFlag: false,
-  dawnFlag: false,
+  // HUD helpers
+  zone: 'CENTRAL PLAZA',
   subs: [] as Subtitle[],
   subId: 1,
-
-  // transient per-frame timers
-  lowBatWarned: false,
-  reloadT: 0,
-  radioT: 0,
 }
 
 export function pushSub(text: string) {
@@ -149,106 +97,112 @@ export function pushSub(text: string) {
   if (RT.subs.length > 6) RT.subs.shift()
 }
 
-export function emitNoise(x: number, z: number, r: number) {
-  if (RT.noise.length < 24) RT.noise.push({ x, z, r })
+// debug/testing hook (harmless in production)
+;(window as unknown as { RT?: typeof RT }).RT = RT
+
+/** Sidewalk loop corners for a block (rect at the middle of the sidewalk band). */
+function blockLoop(cx: number, cz: number, r = 14.4) {
+  return [
+    { x: cx - r, z: cz - r },
+    { x: cx + r, z: cz - r },
+    { x: cx + r, z: cz + r },
+    { x: cx - r, z: cz + r },
+  ]
 }
 
-function mkWatcher(spawnIdx: number): WatcherRT {
-  const s = WORLD.watcherSpawns[spawnIdx]
-  return {
-    pos: new THREE.Vector3(s.x, 0, s.z),
-    target: new THREE.Vector3(s.x, 0, s.z),
-    faceYaw: 0,
-    state: 'dormant',
-    wanderT: 0,
-    senseT: 0,
-    loseT: 0,
-    active: true,
-    spawnIdx,
-  }
-}
-
-export function resetNight(night: number, battery: number) {
-  const cfg = NIGHTS[night - 1]
-  RT.night = night
-  RT.nightTime = 0
-  RT.running = true
-
-  RT.px = WORLD.spawn.x
-  RT.pz = WORLD.spawn.z
+export function resetCity(full = false) {
+  RT.px = CITY.spawn.x
+  RT.pz = CITY.spawn.z
   RT.vx = 0
   RT.vz = 0
-  RT.yaw = 0
-  RT.bobT = 0
-  RT.stepT = 0
-  RT.crouch = false
-  RT.sprint = false
-  RT.eyeY = 1.7
-
-  RT.battery = battery
-  RT.flashOn = false
-  RT.flashFlicker = 1
-  if (night === 1) {
-    RT.spareBatteries = 1
-    RT.lanterns = 0
-    RT.fuel = 0
-    RT.deaths = 0
-    RT.batteriesUsed = 0
-    RT.incidentsSurvived = 0
-    RT.radiosDecodedAll = false
+  RT.camYaw = 0.6
+  RT.camPitch = 0.14
+  RT.charYaw = Math.PI
+  RT.animState = 'idle'
+  RT.wanted = 0
+  RT.heatT = 0
+  RT.arrestT = 0
+  RT.bustFlag = false
+  RT.robT = 0
+  RT.robShop = null
+  RT.robProgress = -1
+  RT.prompt = ''
+  RT.subs.length = 0
+  RT.shopCd.clear()
+  if (full) {
+    RT.cash = 350
+    RT.busts = 0
+    RT.jobsDone = 0
+    RT.dayT = 0.85 // start at night
+    RT.nightBlend = 1
   }
 
-  RT.blockPower = cfg.startPower
-  RT.generatorOn = false
-  RT.generatorFuel = night === 1 ? 0 : 40
-  RT.cachesFound = 0
+  // ---- traffic ----
+  RT.traffic = []
+  for (let i = 0; i < 14; i++) {
+    const a = (i * 7 + 3) % ROAD_NODES.length
+    const neighbors = neighborsOf(a)
+    const b = neighbors[Math.floor(rand(Math.random) * neighbors.length)]
+    RT.traffic.push({
+      x: ROAD_NODES[a].x, z: ROAD_NODES[a].z, yaw: 0,
+      speed: rand(Math.random) * 3.5 + 6.5,
+      a, b, t: rand(Math.random), model: Math.floor(rand(Math.random) * 3) as 0 | 1 | 2,
+    })
+  }
 
-  RT.phoneRinging = false
-  RT.phoneRingT = 0
-  RT.phoneAnswered = night > 1
-  RT.radioUsed = false
-  RT.codeRevealed = night > 1
-  RT.kioskLooted = night > 1
-  RT.kioskOpenLooted = night > 1
+  // ---- police patrol cars ----
+  RT.copCars = []
+  for (let i = 0; i < 2; i++) {
+    const a = (i * 5 + 1) % ROAD_NODES.length
+    const neighbors = neighborsOf(a)
+    const b = neighbors[Math.floor(rand(Math.random) * neighbors.length)]
+    RT.copCars.push({
+      x: ROAD_NODES[a].x, z: ROAD_NODES[a].z, yaw: 0,
+      speed: 8, a, b, t: rand(Math.random), chasing: false,
+    })
+  }
 
-  RT.lanternThrown.active = false
-  RT.lampGroupsLit = [true, night >= 2, false, false]
-  RT.pickups = collectPickups(night)
-  RT.watchers = []
-  for (let i = 0; i < cfg.watchers; i++) RT.watchers.push(mkWatcher(i))
-  RT.noise.length = 0
+  // ---- pedestrians ----
+  RT.peds = []
+  const loopCenters = [
+    [-44, 0], [0, -44], [44, 0], [0, 44], [44, -44], [44, 44], [-44, 44],
+  ]
+  for (let i = 0; i < 14; i++) {
+    const c = loopCenters[i % loopCenters.length]
+    const corners = blockLoop(c[0], c[1], 14.2 + rand(Math.random) * 0.8)
+    const ci = Math.floor(rand(Math.random) * 4)
+    const start = corners[ci]
+    RT.peds.push({
+      x: start.x + rand(Math.random) * 2, z: start.z + rand(Math.random) * 2,
+      yaw: 0, speed: 1.15 + rand(Math.random) * 0.5,
+      corners, ci, idleT: 0, fleeing: false,
+    })
+  }
 
-  RT.threat = 0
-  RT.windowFlash = 0
-  RT.lightning = 0
-  RT.silence = 0
-  RT.nightDeaths = 0
-  RT.prompt = ''
-  RT.caughtFlag = false
-  RT.dawnFlag = false
-  RT.subs.length = 0
-  RT.lowBatWarned = false
-  RT.reloadT = 0
-  RT.radioT = 0
+  RT.footCops = []
+  RT.zone = zoneName(RT.px, RT.pz)
 }
 
-function collectPickups(night: number): PickupRT[] {
-  const out: PickupRT[] = []
-  const add = (type: PickupType, p: V2) => out.push({ type, x: p.x, z: p.z, active: true })
-  if (night === 1) {
-    WORLD.caches.forEach((p) => add('cache', p))
-    WORLD.batteries.forEach((p) => add('battery', p))
-    WORLD.lanterns.forEach((p) => add('lantern', p))
-  } else {
-    WORLD.batteries.forEach((p) => add('battery', p))
-    WORLD.lanterns.forEach((p) => add('lantern', p))
-    WORLD.fuels.forEach((p) => add('fuel', p))
-    if (night === 3) WORLD.caches.forEach((p) => add('cache', p))
-  }
+function rand(r: () => number) {
+  return r()
+}
+
+export function neighborsOf(node: number): number[] {
+  void nearestNode
+  const n = 4
+  const cx = Math.floor(node / n)
+  const cz = node % n
+  const out: number[] = []
+  if (cx > 0) out.push(node - n)
+  if (cx < n - 1) out.push(node + n)
+  if (cz > 0) out.push(node - 1)
+  if (cz < n - 1) out.push(node + 1)
   return out
 }
 
-/** Battery carried into the next night (min 40 so the player is never helpless). */
-export function batteryCarryOver() {
-  return Math.max(40, Math.min(100, RT.battery))
+/** Direction from node a to node b as yaw (three.js: atan2(dx, dz)). */
+export function yawAB(a: number, b: number): number {
+  const dx = ROAD_NODES[b].x - ROAD_NODES[a].x
+  const dz = ROAD_NODES[b].z - ROAD_NODES[a].z
+  return Math.atan2(dx, dz)
 }

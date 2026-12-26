@@ -1,57 +1,46 @@
 import { AudioEngine } from '../systems/audio'
-import { startNight } from '../systems/night'
-import { useStore, applySettingsFlags } from '../state/store'
+import { resetCity } from '../state/runtime'
+import { useStore } from '../state/store'
 import { lockControls } from '../scene/PlayerRig'
-import { loadProgress } from '../state/store'
 
-/** Shared launch flow (used by New Game, Continue, Retry). */
-export function launchGame(night: number, battery = 100) {
+/** Shared launch flow. */
+export function launchGame() {
   void AudioEngine.init().then(() => {
     const s = useStore.getState().settings
     AudioEngine.setVolume(s.volume)
-    AudioEngine.setAmbience(night)
   })
-  applySettingsFlags(useStore.getState().settings)
-  startNight(night, battery)
+  resetCity(true)
   useStore.getState().setPhase('playing')
   lockControls()
 }
 
 export function backToMenu() {
-  AudioEngine.stopAllGameplay()
   useStore.getState().setPhase('menu')
-  useStore.getState().refreshSave()
 }
 
+const TOD = ['DAY', 'NIGHT', 'AUTO'] as const
+
 function MainMenu() {
-  const phase = useStore((s) => s.phase)
-  const hasSave = useStore((s) => s.hasSave)
-  const saveNight = useStore((s) => s.saveNight)
   const setPhase = useStore((s) => s.setPhase)
   const setSettingsFrom = useStore((s) => s.setSettingsFrom)
-  void phase
-
-  const p = loadProgress()
-  const endings = p.endingsSeen.length
+  const bestCash = useStore((s) => s.bestCash)
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-black/60 via-black/30 to-black/80 px-6">
-      <div className="title-main text-[clamp(3.5rem,12vw,8.5rem)]">THE 1%</div>
-      <div className="title-sub mt-3 text-[clamp(0.7rem,2vw,1.1rem)]">Survive the Blackout</div>
+    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-black/55 via-black/25 to-black/85 px-6">
+      <div className="title-main text-[clamp(3.2rem,11vw,8rem)]">THE 1%</div>
+      <div className="title-sub mt-3 text-[clamp(0.75rem,2.2vw,1.2rem)]">CRIME CITY</div>
+      <div className="mt-1.5 text-[10px] tracking-[0.4em] text-white/30">
+        V3.0 — OPEN CITY · ROBBERY · POLICE PURSUIT · DAY &amp; NIGHT
+      </div>
       <p className="mt-6 max-w-md text-center text-sm leading-relaxed text-white/55">
-        The city went dark at 02:14 AM. Emergency reserve holds <span className="text-emerald-300/90">1%</span> of the
-        grid — and your block is part of that 1%. Keep your lights alive until dawn.
+        Hit the counters, stack the cash, dodge the heat. Rob <span className="text-emerald-300/90">10 marked shops</span> across
+        the city — but every alarm brings patrol units, and they don&apos;t stop for anyone.
       </p>
 
       <div className="mt-9 flex w-full max-w-xs flex-col gap-3">
-        <button className="btn btn-primary" onClick={() => launchGame(1)}>
+        <button className="btn btn-primary" onClick={launchGame}>
           New Game
         </button>
-        {hasSave && (
-          <button className="btn" onClick={() => launchGame(saveNight)}>
-            Continue — Night {saveNight}
-          </button>
-        )}
         <button
           className="btn"
           onClick={() => {
@@ -72,15 +61,15 @@ function MainMenu() {
         </button>
       </div>
 
-      {endings > 0 && (
+      {bestCash > 0 && (
         <div className="mt-6 text-[11px] tracking-[0.3em] text-emerald-300/60">
-          ENDINGS DISCOVERED {endings}/4
+          BEST HAUL ${bestCash.toLocaleString()}
         </div>
       )}
 
-      <div className="absolute bottom-4 flex flex-col items-center gap-1 text-[10px] tracking-[0.2em] text-white/30">
-        <span>WASD MOVE · MOUSE LOOK · F FLASHLIGHT · E INTERACT · G LANTERN</span>
-        <span>BUILT WITH THREE.JS · REACT THREE FIBER · TONE.JS — 100% FREE & OPEN-SOURCE</span>
+      <div className="absolute bottom-4 flex flex-col items-center gap-1 px-4 text-center text-[10px] tracking-[0.2em] text-white/30">
+        <span>WASD MOVE · MOUSE LOOK · SHIFT SPRINT · E ROB · ON-SCREEN CONTROLS INCLUDED</span>
+        <span>3D ASSETS MODELED IN BLENDER · THREE.JS + REACT THREE FIBER — 100% FREE &amp; OPEN-SOURCE</span>
       </div>
     </div>
   )
@@ -92,37 +81,28 @@ function HowTo() {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center px-6">
       <div className="panel max-h-[86vh] w-full max-w-2xl overflow-y-auto p-8">
-        <h2 className="text-xl font-bold tracking-[0.25em] text-white/90">FIELD MANUAL</h2>
+        <h2 className="text-xl font-bold tracking-[0.25em] text-white/90">HOW TO PLAY</h2>
         <p className="mt-3 text-sm leading-relaxed text-white/60">
-          Survive three nights. Scavenge batteries, keep the block powered, and never forget the one rule of the
-          blackout: <span className="text-amber-300/90">light lets you see — and light lets them see you.</span>
+          Walk up to any marked counter (green blips on the minimap), hold <span className="kbd">E</span> to empty the
+          register, and run. Every job raises your <span className="text-amber-300/90">wanted level</span> — patrol cars and
+          foot officers converge on your last known spot. Stay out of their sight and the heat cools down star by star.
         </p>
 
         <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">CONTROLS</h3>
         <div className="mt-3 grid grid-cols-1 gap-2 text-sm text-white/70 sm:grid-cols-2">
           <div><span className="kbd">W A S D</span> move</div>
           <div><span className="kbd">MOUSE</span> look</div>
-          <div><span className="kbd">SHIFT</span> sprint — loud</div>
-          <div><span className="kbd">CTRL / C</span> crouch — quiet</div>
-          <div><span className="kbd">F</span> flashlight</div>
-          <div><span className="kbd">E</span> interact</div>
-          <div><span className="kbd">G</span> throw lit lantern (decoy)</div>
+          <div><span className="kbd">SHIFT</span> sprint — cops are fast, be faster</div>
+          <div><span className="kbd">E</span> hold to rob a counter</div>
           <div><span className="kbd">ESC</span> pause</div>
+          <div><span className="kbd">TOUCH</span> on-screen d-pad + ROB button</div>
         </div>
 
-        <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">THE WATCHERS</h3>
+        <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">THE HEAT</h3>
         <p className="mt-3 text-sm leading-relaxed text-white/60">
-          They navigate by sound and light, not sight. Your beam is visible from far beyond its reach. Sprinting
-          carries across streets; crouching is nearly silent. A lit lantern thrown with <span className="kbd">G</span>{' '}
-          pulls them to wherever it lands. Strong light zones — flickering lamps, the generator floodlight — are the
-          only places they will not follow.
-        </p>
-
-        <h3 className="mt-6 text-xs tracking-[0.3em] text-white/45">SURVIVAL</h3>
-        <p className="mt-3 text-sm leading-relaxed text-white/60">
-          The flashlight burns battery while lit; below 20% it flickers. Spare cells auto-load when you hit zero. From
-          Night 2, Block Power drains constantly — feed the generator, but know that its roar is a beacon for every
-          Watcher on the map. The radio repeats a code. Somewhere, a kiosk waits for it.
+          ★ — one unit tails you. ★★★ — cruisers cut you off, officers sprint on foot. Get cornered while slow and it&apos;s
+          <span className="text-red-300/90"> BUSTED</span>: they take a fine and drop you back at the plaza. Break line of
+          sight for ~14 seconds per star to lose them. The bank pays the most — and screams the loudest.
         </p>
 
         <button className="btn mt-8" onClick={() => setPhase(settingsFrom)}>
@@ -145,6 +125,22 @@ function SettingsPanel() {
         <h2 className="text-xl font-bold tracking-[0.25em] text-white/90">SETTINGS</h2>
 
         <div className="mt-6">
+          <div className="hud-label">TIME OF DAY</div>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {TOD.map((label, i) => (
+              <button
+                key={label}
+                className={`btn ${settings.timeOfDay === i ? 'btn-primary' : ''}`}
+                onClick={() => patchSettings({ timeOfDay: i as 0 | 1 | 2 })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="hud-sub mt-2">AUTO cycles a full day into night every 5 minutes.</div>
+        </div>
+
+        <div className="mt-5">
           <div className="hud-label">MOUSE SENSITIVITY</div>
           <input
             className="slider mt-2"
@@ -185,26 +181,6 @@ function SettingsPanel() {
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between">
-          <span className="text-sm text-white/70">Subtitles for audio cues</span>
-          <button
-            className={`btn w-28 ${settings.subtitles ? 'btn-primary' : ''}`}
-            onClick={() => patchSettings({ subtitles: !settings.subtitles })}
-          >
-            {settings.subtitles ? 'ON' : 'OFF'}
-          </button>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-white/70">Reduce flashing effects</span>
-          <button
-            className={`btn w-28 ${settings.reducedFlashing ? 'btn-primary' : ''}`}
-            onClick={() => patchSettings({ reducedFlashing: !settings.reducedFlashing })}
-          >
-            {settings.reducedFlashing ? 'ON' : 'OFF'}
-          </button>
-        </div>
-
         <button className="btn mt-8" onClick={() => setPhase(settingsFrom)}>
           Back
         </button>
@@ -214,3 +190,4 @@ function SettingsPanel() {
 }
 
 export { MainMenu, HowTo, SettingsPanel }
+void TOD
